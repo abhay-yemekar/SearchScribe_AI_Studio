@@ -9,7 +9,7 @@ const tabs = [
 ];
 
 function renderTabs(active = "article", onChange = () => {}) {
-  return render(<Tabs tabs={tabs} active={active} onChange={onChange} />);
+  return render(<Tabs label="Details" tabs={tabs} active={active} onChange={onChange} />);
 }
 
 describe("Tabs", () => {

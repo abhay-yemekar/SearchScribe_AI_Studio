@@ -31,7 +31,7 @@ test("website and workspace navigation preserves the signed-in session", async (
   await page.getByRole("button", { name: /^Sign up$/ }).click();
   await expect(page.getByText("Hi, Navigation Tester")).toBeVisible({ timeout: 15_000 });
 
-  await page.getByRole("link", { name: "Website", exact: true }).click();
+  await page.getByRole("link", { name: "SearchScribe home", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await page
     .locator("header")
@@ -65,7 +65,7 @@ test("website and workspace navigation preserves the signed-in session", async (
     .getByRole("link", { name: /open workspace/i })
     .first()
     .click();
-  await page.getByRole("button", { name: /^Logout$/ }).click();
+  await page.getByRole("button", { name: "Log out", exact: true }).click();
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login$/);
 });

@@ -36,48 +36,42 @@ export default function ResearchPanel({
   const retrieved = hasSources ? displayDate(research.retrieved_at) : null;
 
   return (
-    <section
-      aria-label="Article sources"
-      className="shrink-0 rounded-lg border border-stone-200 bg-white px-4 py-3 text-sm text-slate-600"
-    >
-      <p role="status" className="leading-relaxed">
+    <section aria-label="Article sources" className="space-y-4">
+      <p role="status" className="poster-note is-plain">
         {hasSources ? (
           <>
-            <strong className="font-semibold text-[#17252b]">Sources retrieved.</strong>{" "}
-            Review the links and claims before publishing. Retrieval does not guarantee
-            complete coverage or confirm the latest social post; edits are not
-            automatically fact-checked.
+            <strong className="font-bold">Sources retrieved.</strong> Review the links and
+            claims before publishing. Retrieval does not guarantee complete coverage or
+            confirm the latest social post; edits are not automatically fact-checked.
           </>
         ) : (
           "Unresearched draft. No live sources are recorded for this version; verify factual and time-sensitive claims before publishing."
         )}
       </p>
       {retrieved ? (
-        <p className="mt-2 text-xs">
+        <p>
           Retrieved: <time dateTime={research!.retrieved_at!}>{retrieved}</time>
         </p>
       ) : null}
       {hasSources ? (
-        <details open={expanded} className="mt-3 border-t border-stone-200 pt-3">
-          <summary className="w-fit cursor-pointer rounded-xs font-medium text-teal-700 underline underline-offset-4 hover:text-teal-900 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700">
+        <details open={expanded}>
+          <summary className="poster-link w-fit cursor-pointer">
             View {research.sources.length}{" "}
             {research.sources.length === 1 ? "source" : "sources"}
           </summary>
-          <ol className="mt-3 space-y-3">
+          <ol className="mt-4 space-y-3">
             {research.sources.map((source) => {
               const href = sourceLink(source.url);
               const published = displayDate(source.published_at);
               return (
-                <li key={source.id} className="min-w-0 wrap-break-word">
-                  <span className="mr-2 font-mono text-xs text-slate-500">
-                    [{source.id}]
-                  </span>
+                <li key={source.id} className="poster-box min-w-0 wrap-break-word">
+                  <span className="mr-1 font-bold">[{source.id}]</span>
                   {href ? (
                     <a
                       href={href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-medium text-teal-700 underline decoration-teal-700/40 underline-offset-4 hover:decoration-teal-700 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700"
+                      className="poster-link"
                     >
                       {source.title || "Source"}
                     </a>
@@ -85,7 +79,7 @@ export default function ResearchPanel({
                     <span>{source.title || "Source"} (link unavailable)</span>
                   )}
                   {published ? (
-                    <p className="mt-1 text-xs">
+                    <p className="poster-hint">
                       Reported publication/update (estimated):{" "}
                       <time dateTime={source.published_at!}>{published}</time>
                     </p>

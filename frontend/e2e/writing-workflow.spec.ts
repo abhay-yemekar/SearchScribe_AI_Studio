@@ -3,6 +3,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { ArticleDetail } from "../lib/api/schemas";
+import { openActions, openPost, postText } from "./workspace";
 
 // These accounts and drafts belong only to the disposable mock-provider stack.
 const apiOrigin = process.env.E2E_API_URL ?? "";
@@ -16,7 +17,7 @@ for (const viewport of [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
 ]) {
-  test(`AI limit keeps the topic and saved article usable at ${viewport.width}px`, async ({
+  test(`AI limit keeps the topic and saved posts usable at ${viewport.width}px`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
@@ -24,11 +25,6 @@ for (const viewport of [
     page.on("pageerror", (error) => errors.push(error.message));
     const original = await createDraft(page, `quota-${viewport.width}`);
     await page.goto("/dashboard");
-    await selectArticle(page, original.query);
-    await closeMobileNavigation(page);
-    const article = page.getByRole("tabpanel", { name: "Article", exact: true });
-    await expect(article).toBeVisible();
-    const before = await article.innerText();
     let requests = 0;
     let release!: () => void;
     const pending = new Promise<void>((resolve) => {
@@ -54,30 +50,32 @@ for (const viewport of [
         },
       });
     });
-    const topic = page.getByRole("textbox", { name: "Topic / search query" });
-    await topic.fill("An article topic to keep");
-    await page.getByRole("button", { name: "Generate", exact: true }).click();
-    await expect(
-      page.getByText("Wait for the current action to finish before exporting."),
-    ).toBeVisible();
+    const topic = page.getByLabel("Topic", { exact: true });
+    await topic.fill("A post topic to keep");
+    await page.getByRole("button", { name: "Quick draft", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Writing your post" })).toBeVisible();
     release();
     const alert = page.getByRole("alert").filter({ hasText: /daily limit/ });
     await expect(alert).toContainText("Suggested retry:");
-    await expect(topic).toHaveValue("An article topic to keep");
+    await expect(topic).toHaveValue("A post topic to keep");
     await expect(
-      page.getByRole("button", { name: "Generate", exact: true }),
+      page.getByRole("button", { name: "Quick draft", exact: true }),
     ).toBeEnabled();
-    await expect(
-      page.getByRole("button", { name: "Download Markdown", exact: true }),
-    ).toBeEnabled();
-    expect(await article.innerText()).toBe(before);
     expect(requests).toBe(1);
-    expect(errors).toEqual([]);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
+    await openPost(page, original.query);
+    await expect(await postText(page)).toContainText(original.content.introduction);
+    await expect(
+      (await openActions(page)).getByRole("button", {
+        name: "Download Markdown",
+        exact: true,
+      }),
+    ).toBeEnabled();
+    expect(errors).toEqual([]);
     await mkdir(screenshots, { recursive: true });
     await page.screenshot({
       path: path.join(screenshots, `quota-recovery-${viewport.width}.png`),
@@ -116,29 +114,10 @@ async function createDraft(page: Page, suffix: string): Promise<ArticleDetail> {
   return generated.json();
 }
 
-async function selectArticle(page: Page, query: string) {
-  await expect(page.getByRole("heading", { name: "Article workspace" })).toBeVisible();
-  const opener = page.getByRole("button", { name: "Open article navigation" });
-  if (await opener.isVisible()) await opener.click();
-  await page
-    .getByRole("complementary", { name: "Article navigation" })
-    .or(page.getByRole("dialog", { name: "Article navigation" }))
-    .getByRole("button", { name: new RegExp(`^(?!Delete ).*${query}`, "i") })
-    .click();
-}
-
-async function closeMobileNavigation(page: Page) {
-  const sidebar = page.getByRole("dialog", { name: "Article navigation" });
-  if (await sidebar.isVisible()) {
-    await sidebar.getByRole("button", { name: "Close article navigation" }).click();
-  }
-}
-
 async function keepEditing(page: Page, draft: string) {
   const dialog = page.getByRole("dialog", { name: "Discard unsaved changes?" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Keep editing", exact: true }).click();
-  await closeMobileNavigation(page);
   await expect(
     page.getByRole("textbox", { name: "Introduction", exact: true }),
   ).toHaveValue(draft);
@@ -148,11 +127,9 @@ async function keepEditing(page: Page, draft: string) {
 }
 
 async function markdownDownload(page: Page): Promise<string> {
+  const exports = await openActions(page);
   const pending = page.waitForEvent("download");
-  await page
-    .getByRole("group", { name: "Export article" })
-    .getByRole("button", { name: "Download Markdown", exact: true })
-    .click();
+  await exports.getByRole("button", { name: "Download Markdown", exact: true }).click();
   const download = await pending;
   expect(download.suggestedFilename()).toMatch(/\.md$/);
   const filename = await download.path();
@@ -172,18 +149,12 @@ for (const viewport of [
   { width: 1422, height: 900 },
   { width: 390, height: 844 },
 ]) {
-  test(`clarification preserves the current draft and accepts a refined topic at ${viewport.width}px`, async ({
+  test(`a missing detail keeps the topic and accepts a refined one at ${viewport.width}px`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
-    const original = await createDraft(page, `clarification-${viewport.width}`);
+    await createDraft(page, `clarification-${viewport.width}`);
     await page.goto("/dashboard");
-    await selectArticle(page, original.query);
-    const originalHeading = page.getByRole("heading", {
-      name: original.title,
-      exact: true,
-    });
-    await expect(originalHeading).toBeVisible();
     let clarify = true;
     await page.route("**/api/v1/articles", async (route) => {
       if (route.request().method() === "POST" && clarify) {
@@ -200,29 +171,23 @@ for (const viewport of [
         });
       } else await route.fallback();
     });
-    const topic = page.getByRole("textbox", { name: "Topic / search query" });
+    const topic = page.getByLabel("Topic", { exact: true });
     await topic.fill("ABC Trek");
-    await page.getByRole("button", { name: "Generate", exact: true }).click();
+    await page.getByRole("button", { name: "Quick draft", exact: true }).click();
     await expect(page.getByText("Which location do you mean by ABC Trek?")).toBeVisible();
     await expect(topic).toHaveValue("ABC Trek");
     await expect(topic).toBeFocused();
-    await expect(originalHeading).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     ).toBe(true);
-    await mkdir(screenshots, { recursive: true });
-    await page.screenshot({
-      path: path.join(screenshots, `clarification-${viewport.width}.png`),
-    });
     await topic.fill("Annapurna Base Camp Trek in Nepal");
-    await page.getByRole("button", { name: "Generate", exact: true }).click();
+    await page.getByRole("button", { name: "Quick draft", exact: true }).click();
     await expect(
       page.getByRole("heading", {
         name: "A Practical Guide to Annapurna Base Camp Trek in Nepal",
         exact: true,
       }),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText("One detail before we write")).toBeHidden();
   });
 
   test(`protect unsaved drafts and export saved versions at ${viewport.width}px`, async ({
@@ -232,11 +197,11 @@ for (const viewport of [
     const original = await createDraft(page, String(viewport.width));
     expect(original.seo?.review_status).toBe("generated");
     await page.goto("/dashboard");
-    await expect(page.getByRole("heading", { name: "Article workspace" })).toBeVisible();
+    const wide = viewport.width >= 1100;
 
     // A second real mock-provider generation makes article switching observable.
-    await page.getByLabel("Topic / search query").fill("Planning a reading routine");
-    await page.getByRole("button", { name: "Generate", exact: true }).click();
+    await page.getByLabel("Topic", { exact: true }).fill("Planning a reading routine");
+    await page.getByRole("button", { name: "Quick draft", exact: true }).click();
     await expect(
       page.getByRole("heading", {
         name: /practical guide to planning a reading routine/i,
@@ -244,20 +209,18 @@ for (const viewport of [
     ).toBeVisible({
       timeout: 30_000,
     });
-    await selectArticle(page, original.query);
-    expect(
-      await page
-        .getByRole("tabpanel", { name: "Article", exact: true })
-        .evaluate((element) => element.getBoundingClientRect().height),
-    ).toBeGreaterThan(280);
-    await page.getByRole("button", { name: "Edit article", exact: true }).click();
+    await openPost(page, original.query);
+    // The text itself is on the first screen, not only the controls above it.
+    const firstLine = (await postText(page)).getByText(original.content.introduction);
+    expect((await firstLine.boundingBox())!.y).toBeLessThan(viewport.height * 0.6);
+    await page.getByRole("button", { name: "Edit post", exact: true }).click();
 
     const changedIntroduction =
       "A saved editorial introduction with deliberate details and a clear point of view.";
     await page
       .getByRole("textbox", { name: "Introduction", exact: true })
       .fill(changedIntroduction);
-    const exports = page.getByRole("group", { name: "Export article" });
+    const exports = await openActions(page);
     await expect(
       exports.getByRole("button", { name: "Download HTML", exact: true }),
     ).toBeDisabled();
@@ -266,20 +229,30 @@ for (const viewport of [
     ).toBeDisabled();
     expect(await beforeUnloadIsPrevented(page)).toBe(true);
 
-    await page.getByRole("tab", { name: "SEO Metadata", exact: true }).click();
-    await keepEditing(page, changedIntroduction);
-    await expect(page.getByRole("tab", { name: "Article", exact: true })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    await page.getByRole("tab", { name: "SEO", exact: true }).click();
+    if (wide) {
+      // Beside the text, another panel opens without risk to what is being written.
+      await expect(
+        page.getByRole("button", { name: "Edit SEO", exact: true }),
+      ).toBeDisabled();
+      await expect(
+        page.getByRole("textbox", { name: "Introduction", exact: true }),
+      ).toHaveValue(changedIntroduction);
+    } else {
+      await keepEditing(page, changedIntroduction);
+      await expect(page.getByRole("tab", { name: "Post", exact: true })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+    }
 
-    await page.getByRole("link", { name: "Website", exact: true }).click();
+    await page.getByRole("link", { name: "SearchScribe home", exact: true }).click();
     await keepEditing(page, changedIntroduction);
     await expect(page).toHaveURL(/\/dashboard\?article=\d+$/);
 
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await keepEditing(page, changedIntroduction);
-    await selectArticle(page, "Planning a reading routine");
+    await page.getByRole("button", { name: "All posts", exact: true }).click();
     await keepEditing(page, changedIntroduction);
 
     await mkdir(screenshots, { recursive: true });
@@ -327,7 +300,7 @@ for (const viewport of [
     ).toBeDisabled();
     await page.getByRole("button", { name: "Save version", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "Edit article", exact: true }),
+      page.getByRole("button", { name: "Edit post", exact: true }),
     ).toBeVisible();
     expect(await beforeUnloadIsPrevented(page)).toBe(false);
     const savedMarkdown = await markdownDownload(page);
@@ -335,8 +308,8 @@ for (const viewport of [
     expect(savedMarkdown).toContain("Unresearched draft");
 
     // Opening an editor alone is not dirty; switching tabs needs no confirmation.
-    await page.getByRole("button", { name: "Edit article", exact: true }).click();
-    await page.getByRole("tab", { name: "SEO Metadata", exact: true }).click();
+    await page.getByRole("button", { name: "Edit post", exact: true }).click();
+    await page.getByRole("tab", { name: "SEO", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Edit SEO", exact: true }),
     ).toBeVisible();
@@ -348,12 +321,14 @@ for (const viewport of [
     // SEO uses the same protections and discarding reveals the saved metadata.
     await page.getByRole("button", { name: "Edit SEO", exact: true }).click();
     await page.getByLabel(/SEO Title/i).fill("A temporary SEO title");
-    await page.getByRole("tab", { name: "Article", exact: true }).click();
+    await page
+      .getByRole("tab", { name: wide ? "Versions" : "Post", exact: true })
+      .click();
     const discard = page.getByRole("dialog", { name: "Discard unsaved changes?" });
     await expect(discard).toBeVisible();
     await discard.getByRole("button", { name: "Discard changes", exact: true }).click();
-    await expect(page.getByText(changedIntroduction, { exact: true })).toBeVisible();
-    await page.getByRole("tab", { name: "SEO Metadata", exact: true }).click();
+    await expect((await postText(page)).getByText(changedIntroduction)).toBeVisible();
+    await page.getByRole("tab", { name: "SEO", exact: true }).click();
     await expect(page.getByText("A temporary SEO title", { exact: true })).toHaveCount(0);
 
     // A deliberate SEO edit is persisted separately from AI-generated quality.
@@ -363,8 +338,7 @@ for (const viewport of [
     await page.getByRole("button", { name: "Save version", exact: true }).click();
     await expect(page.getByText("Edited by you", { exact: true })).toBeVisible();
     await page.reload();
-    await selectArticle(page, original.query);
-    await page.getByRole("tab", { name: "SEO Metadata", exact: true }).click();
+    await page.getByRole("tab", { name: "SEO", exact: true }).click();
     await expect(page.getByText("Edited by you", { exact: true })).toBeVisible();
     await expect(page.getByText(editedSeoTitle, { exact: true })).toBeVisible();
     await page.screenshot({
@@ -386,26 +360,25 @@ for (const viewport of [
         .filter({ hasText: "Version 4" })
         .getByText("Current", { exact: true }),
     ).toBeVisible();
-    await page.getByRole("tab", { name: "Article", exact: true }).click();
     await expect(
-      page.getByText(original.content.introduction, { exact: true }),
+      (await postText(page)).getByText(original.content.introduction),
     ).toBeVisible();
     const restoredMarkdown = await markdownDownload(page);
     expect(restoredMarkdown).toContain(original.content.introduction);
     expect(restoredMarkdown).not.toContain(changedIntroduction);
     expect(restoredMarkdown).toContain("Unresearched draft");
 
-    await page.getByRole("tab", { name: "SEO Metadata", exact: true }).click();
+    await page.getByRole("tab", { name: "SEO", exact: true }).click();
     await expect(
       page.getByText("AI draft — review before publishing", { exact: true }),
     ).toBeVisible();
 
-    await page.getByRole("tab", { name: "Article", exact: true }).click();
-    await page.getByRole("button", { name: "Edit article", exact: true }).click();
+    await postText(page);
+    await page.getByRole("button", { name: "Edit post", exact: true }).click();
     await page
       .getByRole("textbox", { name: "Introduction", exact: true })
       .fill("Discard this temporary paragraph.");
-    await page.getByRole("link", { name: "Website", exact: true }).click();
+    await page.getByRole("link", { name: "SearchScribe home", exact: true }).click();
     await page
       .getByRole("dialog", { name: "Discard unsaved changes?" })
       .getByRole("button", { name: "Discard changes", exact: true })
@@ -422,8 +395,8 @@ test("browser Back and Forward retain the active in-memory draft", async ({ page
   await page.goto("/");
   await page.getByRole("link", { name: "Open workspace", exact: true }).first().click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await selectArticle(page, original.query);
-  await page.getByRole("button", { name: "Edit article", exact: true }).click();
+  await openPost(page, original.query);
+  await page.getByRole("button", { name: "Edit post", exact: true }).click();
   const introduction =
     "An unfinished draft kept safely during browser history navigation.";
   await page
@@ -445,9 +418,10 @@ test("browser Back and Forward retain the active in-memory draft", async ({ page
     page.getByRole("status").filter({ hasText: /^Unsaved changes$/ }),
   ).toBeVisible();
   await expect(
-    page
-      .getByRole("group", { name: "Export article" })
-      .getByRole("button", { name: "Download Markdown", exact: true }),
+    (await openActions(page)).getByRole("button", {
+      name: "Download Markdown",
+      exact: true,
+    }),
   ).toBeDisabled();
 });
 
@@ -483,14 +457,13 @@ test("Markdown download preserves the persisted source citations", async ({ page
     await route.fulfill({ json: persisted });
   });
   await page.goto("/dashboard");
-  await selectArticle(page, original.query);
+  await openPost(page, original.query);
   // The primary article is visible before opening the supporting evidence.
-  const articlePanel = page.getByRole("tabpanel", { name: "Article", exact: true });
+  const articlePanel = await postText(page);
   await expect(articlePanel).toBeVisible();
   expect(
     await articlePanel.evaluate((element) => element.getBoundingClientRect().top),
   ).toBeLessThan(450);
-  await expect(page.getByRole("region", { name: "Article sources" })).toHaveCount(0);
   await page.getByRole("tab", { name: "Sources", exact: true }).click();
   await expect(
     page.getByRole("status").filter({ hasText: /Sources retrieved/ }),

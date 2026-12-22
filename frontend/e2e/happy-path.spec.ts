@@ -28,17 +28,19 @@ test.describe("SearchScribe happy path (mock AI provider)", () => {
     await expect(page.getByText("Hi, E2E Tester")).toBeVisible({ timeout: 15_000 });
 
     // --- Generate ---
-    await page.getByLabel("Topic / search query").fill("Weekend trips from Pune");
-    await page.getByRole("button", { name: /generate/i }).click();
+    await page.getByLabel("Topic", { exact: true }).fill("Weekend trips from Pune");
+    await page.getByRole("button", { name: "Quick draft" }).click();
     await expect(page.getByRole("heading", { name: /practical guide/i })).toBeVisible({
       timeout: 30_000,
     });
     await expect(page.getByText(/words/)).toBeVisible();
 
     // --- SEO tab ---
-    await page.getByRole("tab", { name: /seo metadata/i }).click();
+    await page.getByRole("tab", { name: "SEO", exact: true }).click();
     await expect(page.getByText(/SEO Title/i)).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Keywords", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Keywords", exact: true }),
+    ).toBeVisible();
     await page.getByRole("button", { name: /edit seo/i }).click();
     await page.getByLabel(/seo title/i).fill("Weekend trips from Pune: editor pick");
     await page.getByRole("button", { name: /save version/i }).click();
@@ -47,7 +49,7 @@ test.describe("SearchScribe happy path (mock AI provider)", () => {
     });
 
     // --- HTML preview tab ---
-    await page.getByRole("tab", { name: /html preview/i }).click();
+    await page.getByRole("tab", { name: "Preview", exact: true }).click();
     await expect(
       page.frameLocator("iframe").getByRole("heading", { level: 1 }).first(),
     ).toBeVisible();
@@ -69,14 +71,12 @@ test.describe("SearchScribe happy path (mock AI provider)", () => {
 
     // --- Rewrite ---
     await page.getByRole("button", { name: /^Rewrite$/ }).click();
-    // The workspace ignores tab clicks while an action runs, so wait for v3 first.
-    await expect(
-      page
-        .getByRole("complementary", { name: "Article navigation" })
-        .getByRole("button", { name: / v3 / }),
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator(".desk-meta").getByText("Version 3")).toBeVisible({
+      timeout: 30_000,
+    });
     await page.getByRole("tab", { name: /versions/i }).click();
-    await expect(page.getByText("Version 3")).toBeVisible();
+    const versions = page.getByRole("tabpanel", { name: "Versions" });
+    await expect(versions.getByText("Version 3")).toBeVisible();
 
     // --- Restore version 1 ---
     await page
@@ -84,11 +84,11 @@ test.describe("SearchScribe happy path (mock AI provider)", () => {
       .filter({ hasText: "Version 1" })
       .getByRole("button", { name: /restore/i })
       .click();
-    await expect(page.getByText("Version 4")).toBeVisible({ timeout: 15_000 });
+    await expect(versions.getByText("Version 4")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/Restored/)).toBeVisible();
 
     // --- Logout ---
-    await page.getByRole("button", { name: /logout/i }).click();
+    await page.getByRole("button", { name: "Log out", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: /start with a thought/i }),
     ).toBeVisible({

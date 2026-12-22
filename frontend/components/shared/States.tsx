@@ -12,9 +12,7 @@ export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
 }
 
 export function SkeletonBlock({ className = "h-4 w-full" }: { className?: string }) {
-  return (
-    <div aria-hidden className={`animate-pulse rounded-sm bg-stone-200 ${className}`} />
-  );
+  return <div aria-hidden className={`animate-pulse bg-(--poster-mist) ${className}`} />;
 }
 
 export function ArticleSkeleton() {
@@ -32,32 +30,9 @@ export function ArticleSkeleton() {
   );
 }
 
-export function EmptyState({ title, hint }: { title: string; hint?: string }) {
-  return (
-    <div className="flex h-full flex-col items-center justify-center gap-2 py-16 text-center">
-      <p className="text-sm font-medium text-slate-700">{title}</p>
-      {hint ? <p className="max-w-sm text-xs text-slate-500">{hint}</p> : null}
-    </div>
-  );
-}
-
 export function ErrorBanner({ message }: { message: string }) {
   return (
-    <p
-      role="alert"
-      className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
-    >
-      {message}
-    </p>
-  );
-}
-
-export function SuccessBanner({ message }: { message: string }) {
-  return (
-    <p
-      role="status"
-      className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-800"
-    >
+    <p role="alert" className="poster-note is-problem">
       {message}
     </p>
   );

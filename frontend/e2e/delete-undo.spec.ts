@@ -32,18 +32,15 @@ test("deletes an article from the keyboard, undoes it, then deletes it for real"
   ]);
   await page.goto("/dashboard");
 
-  const sidebar = page.getByRole("complementary", { name: "Article navigation" });
-  const row = sidebar.getByRole("button", { name: /^(?!Delete ).*Composting at home/i });
-  const remove = sidebar.getByRole("button", { name: /^Delete .*Composting at home/i });
+  const posts = page.getByRole("region", { name: "Your posts" });
+  const row = posts.getByRole("button", { name: /^(?!Delete ).*Composting at home/i });
+  const remove = posts.getByRole("button", { name: /^Delete .*Composting at home/i });
   const undo = page.getByRole("button", { name: "Undo" });
 
-  // The delete button follows its row in the tab order and is visible when focused.
+  // The delete button follows its row in the tab order.
   await row.focus();
   await page.keyboard.press("Tab");
   await expect(remove).toBeFocused();
-  await expect
-    .poll(() => remove.evaluate((el) => getComputedStyle(el).opacity))
-    .toBe("1");
 
   await page.keyboard.press("Enter");
   await expect(row).toHaveCount(0);

@@ -35,7 +35,7 @@ describe("ArticleEditor", () => {
     const onSave = vi.fn();
     render(<ArticleEditor content={content} saving={false} onSave={onSave} />);
 
-    await user.click(screen.getByRole("button", { name: /edit article/i }));
+    await user.click(screen.getByRole("button", { name: /edit post/i }));
     const title = screen.getByLabelText("Title");
     await user.clear(title);
     await user.type(title, "A better title");
@@ -50,7 +50,7 @@ describe("ArticleEditor", () => {
   it("does not discard dirty edits until confirmed and keeps focus on the safe choice", async () => {
     const user = userEvent.setup();
     render(<ArticleEditor content={content} saving={false} onSave={vi.fn()} />);
-    await user.click(screen.getByRole("button", { name: /edit article/i }));
+    await user.click(screen.getByRole("button", { name: /edit post/i }));
     await user.type(screen.getByLabelText("Title"), " changed");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(
@@ -61,21 +61,21 @@ describe("ArticleEditor", () => {
     expect(screen.getByLabelText("Title")).toHaveValue("Original title changed");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await user.click(screen.getByRole("button", { name: "Discard changes" }));
-    expect(screen.getByRole("button", { name: /edit article/i })).toBeVisible();
-    await user.click(screen.getByRole("button", { name: /edit article/i }));
+    expect(screen.getByRole("button", { name: /edit post/i })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /edit post/i }));
     expect(screen.getByLabelText("Title")).toHaveValue("Original title");
   });
 
   it("allows unchanged cancellation without a warning, including reverted edits", async () => {
     const user = userEvent.setup();
     render(<ArticleEditor content={content} saving={false} onSave={vi.fn()} />);
-    await user.click(screen.getByRole("button", { name: /edit article/i }));
+    await user.click(screen.getByRole("button", { name: /edit post/i }));
     expect(screen.getByRole("button", { name: /save version/i })).toBeDisabled();
     await user.type(screen.getByLabelText("Title"), "x");
     await user.keyboard("{Backspace}");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /edit article/i })).toBeVisible();
+    expect(screen.getByRole("button", { name: /edit post/i })).toBeVisible();
   });
 
   it("retains an edited draft on external refresh and failed save", async () => {
@@ -84,7 +84,7 @@ describe("ArticleEditor", () => {
     const view = render(
       <ArticleEditor content={content} saving={false} onSave={onSave} />,
     );
-    await user.click(screen.getByRole("button", { name: /edit article/i }));
+    await user.click(screen.getByRole("button", { name: /edit post/i }));
     await user.type(screen.getByLabelText("Title"), " changed");
     view.rerender(
       <ArticleEditor
@@ -103,7 +103,7 @@ describe("ArticleEditor", () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
     render(<ArticleEditor content={content} saving={false} onSave={onSave} />);
-    await user.click(screen.getByRole("button", { name: /edit article/i }));
+    await user.click(screen.getByRole("button", { name: /edit post/i }));
 
     const paragraphs = screen.getByLabelText("Section 1 paragraphs");
     await user.type(paragraphs, "{Enter}{Enter}Second paragraph");
@@ -129,7 +129,7 @@ describe("ArticleEditor", () => {
   it("tidies list text on blur and restores it when edits are discarded", async () => {
     const user = userEvent.setup();
     render(<ArticleEditor content={content} saving={false} onSave={vi.fn()} />);
-    await user.click(screen.getByRole("button", { name: /edit article/i }));
+    await user.click(screen.getByRole("button", { name: /edit post/i }));
 
     const bullets = screen.getByLabelText("Section 1 bullets");
     await user.type(bullets, "  One {Enter}{Enter}Two  ");
@@ -138,7 +138,7 @@ describe("ArticleEditor", () => {
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await user.click(screen.getByRole("button", { name: "Discard changes" }));
-    await user.click(screen.getByRole("button", { name: /edit article/i }));
+    await user.click(screen.getByRole("button", { name: /edit post/i }));
     expect(screen.getByLabelText("Section 1 bullets")).toHaveValue("");
   });
 
@@ -147,7 +147,7 @@ describe("ArticleEditor", () => {
     const view = render(
       <ArticleEditor content={content} saving={false} onSave={vi.fn()} />,
     );
-    await user.click(screen.getByRole("button", { name: /edit article/i }));
+    await user.click(screen.getByRole("button", { name: /edit post/i }));
     view.rerender(<ArticleEditor content={content} saving onSave={vi.fn()} />);
     expect(screen.getByLabelText("Title")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();

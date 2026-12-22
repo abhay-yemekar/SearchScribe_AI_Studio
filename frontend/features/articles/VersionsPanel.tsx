@@ -25,16 +25,16 @@ export default function VersionsPanel({
 }) {
   if (versions.length === 0) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-slate-500">
+      <div className="poster-note is-plain">
         Versions will appear here as you rewrite or restore the article.
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-3">
-      <p className="flex items-center gap-2 text-xs text-slate-600">
-        <History aria-hidden className="h-4 w-4" />
+    <div className="space-y-4">
+      <p className="flex items-start gap-2">
+        <History aria-hidden className="mt-0.5 h-5 w-5 shrink-0" />
         Restoring an old version creates a new version — history is never lost.
       </p>
       <ul className="space-y-2">
@@ -43,40 +43,38 @@ export default function VersionsPanel({
           return (
             <li
               key={version.version}
-              className={`flex items-center justify-between rounded-lg border p-3 ${
-                isCurrent ? "border-teal-300 bg-teal-50" : "border-stone-200 bg-stone-50"
-              }`}
+              className={`poster-box flex items-center justify-between gap-3 ${isCurrent ? "is-current" : ""}`}
             >
               <div>
-                <p className="text-sm font-medium text-slate-800">
+                <p className="font-bold">
                   Version {version.version}{" "}
-                  <span className="ml-1 text-xs font-normal text-slate-500">
+                  <span className="font-normal">
                     ({CHANGE_LABELS[version.change_type] ?? version.change_type})
                   </span>
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-[15px]">
                   {version.word_count.toLocaleString()} words ·{" "}
                   {new Date(version.created_at).toLocaleString()}
                 </p>
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="text-[15px]">
                   {version.complete_snapshot
                     ? "Content + SEO snapshot"
                     : "Legacy content snapshot"}
                 </p>
               </div>
               {isCurrent ? (
-                <span className="text-xs font-medium text-teal-800">Current</span>
+                <span className="font-bold">Current</span>
               ) : (
                 <button
                   type="button"
                   disabled={restoring}
                   onClick={() => onRestore(version.version)}
-                  className="flex items-center gap-1.5 rounded-sm border border-stone-300 bg-white px-2.5 py-1 text-xs text-slate-700 transition-colors hover:border-teal-600 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="poster-button is-line is-small"
                 >
                   {restoring ? (
-                    <Spinner className="h-3 w-3" />
+                    <Spinner />
                   ) : (
-                    <RotateCcw aria-hidden className="h-3.5 w-3.5" />
+                    <RotateCcw aria-hidden className="h-4 w-4" />
                   )}
                   Restore
                 </button>

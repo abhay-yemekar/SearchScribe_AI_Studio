@@ -90,4 +90,26 @@ describe("generation recovery", () => {
     expect(first.result.current.pendingKey).toBeNull();
     expect(first.result.current.notice).toContain("did not complete");
   });
+
+  it("follows a request that another page of the app started", async () => {
+    const story = renderHook(() => useGenerationRecovery(17));
+    let finish!: (id: number) => void;
+    let running!: Promise<number>;
+    act(() => {
+      running = story.result.current.run(() => new Promise((resolve) => (finish = resolve)));
+    });
+    story.unmount();
+    const workspace = renderHook(() => useGenerationRecovery(17));
+    const someoneElse = renderHook(() => useGenerationRecovery(18));
+    expect(workspace.result.current.pendingKey).not.toBeNull();
+    await act(async () => {
+      finish(42);
+      await running;
+    });
+    expect(workspace.result.current.pendingKey).toBeNull();
+    expect(someoneElse.result.current.pendingKey).toBeNull();
+    await act(async () => {
+      expect(await workspace.result.current.run(async () => 43)).toBe(43);
+    });
+  });
 });

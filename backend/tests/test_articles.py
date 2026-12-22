@@ -258,3 +258,41 @@ def test_deleted_article_does_not_leak_into_next_article(client: TestClient) -> 
         headers=auth_headers(bob["access_token"]),
     ).json()
     assert [v["version"] for v in versions["items"]] == [1]
+
+
+def test_search_finds_the_users_own_articles_by_title_or_topic(client: TestClient) -> None:
+    token = register_user(client)["access_token"]
+    for topic in ("Munnar tea gardens", "Pune in the rain", "100% cotton_care"):
+        client.post("/api/v1/articles", json={"query": topic}, headers=auth_headers(token))
+    other = register_user(client, email="other@example.com")["access_token"]
+    client.post("/api/v1/articles", json={"query": "Munnar secrets"}, headers=auth_headers(other))
+
+    def found(words: str, **params: object) -> list[str]:
+        response = client.get("/api/v1/articles", params={"q": words, **params},
+                              headers=auth_headers(token))
+        assert response.status_code == 200, response.text
+        return [item["query"] for item in response.json()["items"]]
+
+    assert found("munnar") == ["Munnar tea gardens"]
+    assert found("garden TEA") == ["Munnar tea gardens"]
+    assert found("tea rain") == []
+    assert found("\0munnar") == ["Munnar tea gardens"]
+    assert found("%") == ["100% cotton_care"]
+    assert found("_") == ["100% cotton_care"]
+    assert found("  ") == ["100% cotton_care", "Pune in the rain", "Munnar tea gardens"]
+    assert found("guide", limit=2) == ["100% cotton_care", "Pune in the rain"]
+
+
+def test_a_search_can_be_paged(client: TestClient) -> None:
+    token = register_user(client)["access_token"]
+    for number in range(3):
+        client.post("/api/v1/articles", json={"query": f"Tea {number}"},
+                    headers=auth_headers(token))
+    client.post("/api/v1/articles", json={"query": "Coffee"}, headers=auth_headers(token))
+    first = client.get("/api/v1/articles", params={"q": "tea", "limit": 2},
+                       headers=auth_headers(token)).json()
+    rest = client.get("/api/v1/articles", headers=auth_headers(token), params={
+        "q": "tea", "limit": 2, "cursor": first["next_cursor"],
+    }).json()
+    assert [item["query"] for item in first["items"] + rest["items"]] == ["Tea 2", "Tea 1", "Tea 0"]
+    assert rest["next_cursor"] is None

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { openPost, postText } from "./workspace";
 
 const captures = path.resolve(__dirname, "../../.cache/photos");
 const apiOrigin = process.env.E2E_API_URL ?? "";
@@ -73,16 +74,14 @@ for (const viewport of [
       });
     });
     await page.goto("/dashboard");
-    await expect(page.getByRole("heading", { name: "Article workspace" })).toBeVisible();
-    const navigation = page.getByRole("button", { name: "Open article navigation" });
-    if (await navigation.isVisible()) await navigation.click();
-    await page
-      .getByRole("button", { name: /^A Practical Guide to A balcony herb garden/ })
-      .click();
-    const photoImage = page.getByRole("img", { name: photo.alt, exact: true });
+    await openPost(page, "A balcony herb garden");
+    const photoImage = (await postText(page)).getByRole("img", {
+      name: photo.alt,
+      exact: true,
+    });
     await expect(photoImage).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Test creator", exact: true }),
+      (await postText(page)).getByRole("link", { name: "Test creator", exact: true }),
     ).toHaveAttribute("href", photo.source_url);
     expect(await page.evaluate(() => innerWidth)).toBe(viewport.width);
     expect(
@@ -105,7 +104,13 @@ for (const viewport of [
       path: path.join(captures, `photo-controls-${viewport.width}.png`),
       fullPage: true,
     });
-    await page.getByRole("tab", { name: "Article", exact: true }).click();
+    // Leaving the photos asks first, whether the text is in a tab or beside them.
+    await page
+      .getByRole("tab", {
+        name: viewport.width >= 1100 ? "Versions" : "Post",
+        exact: true,
+      })
+      .click();
     const discard = page.getByRole("dialog", { name: "Discard unsaved changes?" });
     await expect(discard).toBeVisible();
     await expect(

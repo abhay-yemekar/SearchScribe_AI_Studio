@@ -115,6 +115,12 @@ editorial edit. Sending a status in a save request cannot promote it.
 }
 ```
 
+## Finding articles
+
+`GET /articles?q=` returns the user's articles whose title or topic holds every word in
+`q` (at most 100 characters, any case, `%` and `_` are literal). It pages with `cursor`
+like the full list.
+
 ## Your story
 
 `POST /articles/story-questions` with `{"query"}` returns three questions about the
