@@ -115,6 +115,21 @@ editorial edit. Sending a status in a save request cannot promote it.
 }
 ```
 
+## Your story
+
+`POST /articles/story-questions` with `{"query"}` returns three questions about the
+writer's own experience, each with a `why`, and `tailored`. When the AI fails or the
+daily limits (`STORY_QUESTIONS_DAILY_USER_LIMIT`, `STORY_QUESTIONS_DAILY_GLOBAL_LIMIT`)
+are used up, it still answers 200 with general questions and `tailored: false`. It
+never uses a draft.
+
+`POST /articles` accepts up to five answers and the post's language:
+`{"query", "story": [{"question", "answer"}], "language": "english" | "hindi" | "hinglish"}`.
+The article's `content.story` then holds the answers as written and `lines`: the text
+that came from each answer. It is server-owned, like `research`; a save can't change it,
+and lines an edit rewords are dropped. It is `null` for drafts without a story, and it
+is never part of the HTML or Markdown.
+
 ## Generation request recovery and daily limits
 
 Send a fresh `Idempotency-Key` (16-64 ASCII letters, digits, `_` or `-`) on

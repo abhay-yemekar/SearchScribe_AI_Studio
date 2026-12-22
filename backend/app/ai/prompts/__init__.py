@@ -21,6 +21,10 @@ _REGISTRY: dict[tuple[str, str], str] = {
     ("article_generation", "v3"): "article_generation_v3.md",
     ("article_generation", "v4"): "article_generation_v4.md",
     ("article_generation", "v5"): "article_generation_v5.md",
+    # v6 is v5 plus the writer's own experience; v5 still serves drafts without one.
+    ("article_generation", "v6"): "article_generation_v6.md",
+    ("story_answers", "v1"): "story_answers_v1.md",
+    ("story_questions", "v1"): "story_questions_v1.md",
     ("research_planning", "v1"): "research_planning_v1.md",
     ("evidence_review", "v1"): "evidence_review_v1.md",
     ("draft_review", "v1"): "draft_review_v1.md",
@@ -32,6 +36,7 @@ _REGISTRY: dict[tuple[str, str], str] = {
     ("seo_generation", "v2"): "seo_generation_v2.md",
     ("seo_generation", "v3"): "seo_generation_v3.md",
     ("rewrite", "v1"): "rewrite_v1.md",
+    ("rewrite", "v2"): "rewrite_v2.md",
 }
 
 _env = Environment(

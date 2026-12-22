@@ -8,6 +8,7 @@ const COMMONS_IMAGES = ["https://upload.wikimedia.org", "https://thumb.wikimedia
 // nonce CSP (so they render dynamically); public pages stay static with a fixed CSP.
 export const APP_PATHS = [
   "/dashboard",
+  "/write",
   "/account",
   "/login",
   "/forgot-password",
@@ -74,7 +75,9 @@ export const BASE_HEADERS = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // Older browsers ignore CSP frame-ancestors; this keeps clickjacking out there too.
   { key: "X-Frame-Options", value: "DENY" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  // The microphone is for answering "Your story" questions by voice. The policy comes with
+  // the first page of a visit, so it can't be limited to /write.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },
 ];
 
 const appPattern = APP_PATHS.map((path) => path.slice(1)).join("|");

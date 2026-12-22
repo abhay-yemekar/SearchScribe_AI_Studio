@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import time
 from typing import TypeVar, cast
 
 from pydantic import BaseModel
 
+from ..schemas.story import StoryQuestion
 from .base import PermanentLLMError, ProviderResponse, TransientLLMError
 from .schemas import (
     ArticleSection,
@@ -15,6 +17,7 @@ from .schemas import (
     SeoCandidate,
     SeoResult,
 )
+from .story import StoryAnswerSet, StoryQuestionSet
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -55,6 +58,10 @@ class MockProvider:
                 data = self._rewrite_article(variables)
             else:
                 data = self._generate_article(variables)
+        elif schema is StoryQuestionSet:
+            data = self._story_questions(variables)
+        elif schema is StoryAnswerSet:
+            data = StoryAnswerSet(answers=json.loads(variables["answers_json"]))
         elif schema is SeoResult:
             data = self._generate_seo(variables)
         elif schema is SeoCandidate:
@@ -75,6 +82,10 @@ class MockProvider:
 
     def _generate_article(self, variables: dict[str, str]) -> GeneratedArticle:
         topic = variables.get("topic", "Untitled Topic")[:160]
+        own = [ArticleSection(heading="What it was like for me", paragraphs=[
+            f"<{item['tag']}>{item['answer'].rstrip('.')}.</{item['tag']}>"
+            for item in json.loads(variables["story_json"])
+        ])] if "story_json" in variables else []
         return GeneratedArticle(
             title=f"A Practical Guide to {topic}",
             introduction=(
@@ -83,6 +94,7 @@ class MockProvider:
                 "without an API key."
             ),
             sections=[
+                *own,
                 ArticleSection(
                     heading=f"Why {topic} Matters",
                     paragraphs=[
@@ -103,6 +115,17 @@ class MockProvider:
                 "conclusion completes the structure."
             ),
         )
+
+    def _story_questions(self, variables: dict[str, str]) -> StoryQuestionSet:
+        topic = json.loads(variables["topic_json"])[:80]
+        return StoryQuestionSet(questions=[
+            StoryQuestion(question=f"What went wrong the first time with {topic}?",
+                          why="Readers trust a post that admits a mistake."),
+            StoryQuestion(question=f"What would you skip about {topic}?",
+                          why="An honest no is worth more than ten tips."),
+            StoryQuestion(question=f"Which moment with {topic} do you still think about?",
+                          why="One real moment makes the post yours."),
+        ])
 
     def _rewrite_article(self, variables: dict[str, str]) -> GeneratedArticle:
         return self._generate_article(

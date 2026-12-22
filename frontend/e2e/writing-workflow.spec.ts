@@ -275,7 +275,7 @@ for (const viewport of [
 
     await page.getByRole("link", { name: "Website", exact: true }).click();
     await keepEditing(page, changedIntroduction);
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL(/\/dashboard\?article=\d+$/);
 
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await keepEditing(page, changedIntroduction);
@@ -437,7 +437,7 @@ test("browser Back and Forward retain the active in-memory draft", async ({ page
     page.getByRole("heading", { name: /start with a thought/i }),
   ).toBeVisible();
   await page.goForward();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/dashboard\?article=\d+$/);
   await expect(
     page.getByRole("textbox", { name: "Introduction", exact: true }),
   ).toHaveValue(introduction);

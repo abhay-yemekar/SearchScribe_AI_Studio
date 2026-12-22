@@ -44,6 +44,15 @@ from ..ai.schemas import (
     SeoCandidate,
     SeoResult,
 )
+from ..ai.story import (
+    article_blocks,
+    keep_every_answer,
+    story_json,
+    take_own_lines,
+    translate_answers,
+    untagged_seo,
+    with_tags,
+)
 from ..ai.styles import get_style
 from ..ai.validation import validate_generated_seo
 from ..core.config import settings
@@ -51,9 +60,24 @@ from ..core.exceptions import BadRequestError, ExternalServiceError, ServiceUnav
 from ..db.models import Article, User
 from ..repositories.article_repo import ArticleRepository
 from ..repositories.generation_repo import GenerationRepository
+from ..schemas.story import ArticleStory, PostLanguage, StoryAnswer
 from .operation_service import complete_operation
 
 logger = logging.getLogger(__name__)
+
+
+_LANGUAGES: dict[PostLanguage | None, str] = {
+    "english": "English",
+    "hindi": "Hindi, in Devanagari script",
+    "hinglish": "Hinglish: everyday Hindi in English letters, never Devanagari",
+    None: "the language the topic is written in",
+}
+
+
+_STORY_HEADINGS: dict[PostLanguage | None, str] = {
+    "hindi": "मेरा अनुभव", "hinglish": "Mera anubhav",
+    "english": "My own experience", None: "My own experience",
+}
 
 
 def _raise_provider_limit(exc: LLMError) -> None:
@@ -101,8 +125,12 @@ class GenerationService:
     # article + SEO generation
     # ------------------------------------------------------------------
     @within_operation_budget
-    def generate_article(self, user: User, query: str) -> GenerationOutcome:
+    def generate_article(
+        self, user: User, query: str, answers: list[StoryAnswer] | None = None,
+        language: PostLanguage | None = None,
+    ) -> GenerationOutcome:
         query = query.strip()
+        prompt_version = "v6" if answers else "v5"
         if not query:
             raise BadRequestError("Query cannot be empty.")
         if len(query) > settings.max_query_length:
@@ -215,6 +243,11 @@ class GenerationService:
             "research_status": research.summary.status,
             "research_context": research.context,
         }
+        if answers:
+            told = (self._answers_in(answers, _LANGUAGES[language], user, provider)
+                    if language else answers)
+            generation_variables["story_json"] = story_json(told)
+            generation_variables["post_language"] = _LANGUAGES[language]
         try:
             remaining = remaining_operation_seconds()
             # Research and checking share the original request deadline. Nested
@@ -227,7 +260,7 @@ class GenerationService:
                 article_response, selected_provider = call_with_fallback(
                     provider, lambda selected: (selected.generate(
                         "article_generation",
-                        "v5",
+                        prompt_version,
                         generation_variables,
                         GeneratedArticleWithSeo,
                     ), selected),
@@ -236,7 +269,10 @@ class GenerationService:
             article_response.data.research = research.summary
             source_ids = {source.id for source in research.summary.sources}
             claimed_ids = _claimed_source_ids(article_response.data)
-            if not claimed_ids.issubset(source_ids) or (source_ids and not claimed_ids):
+            # A post told from experience may not need a source; don't discard it for that.
+            if not claimed_ids.issubset(source_ids) or (
+                source_ids and not claimed_ids and not answers
+            ):
                 failure = SchemaValidationError("Article citations are missing or unsupported")
                 failure.provider = article_response.provider
                 failure.model = article_response.model
@@ -248,7 +284,7 @@ class GenerationService:
                 provider=exc.provider or provider.name,
                 model=exc.model or provider.model,
                 prompt_name="article_generation",
-                prompt_version="v5",
+                prompt_version=prompt_version,
                 status="failed",
                 error_code=type(exc).__name__,
             )
@@ -262,6 +298,9 @@ class GenerationService:
         generated = GeneratedArticle.model_validate(
             article_response.data.model_dump(exclude={"seo"})
         )
+        story = keep_every_answer(
+            generated, take_own_lines(generated, answers), told, _STORY_HEADINGS[language],
+        ) if answers else None
         self.generations.record(
             user_id=user.id,
             kind="article",
@@ -277,10 +316,13 @@ class GenerationService:
 
         # The normal path is one call. A valid article survives an invalid SEO answer.
         seo, seo_fallback_used = self._resolve_seo(
-            user, selected_provider, generated, article_response.data.seo
+            user, selected_provider, generated,
+            untagged_seo(article_response.data.seo) if story else article_response.data.seo,
         )
 
-        if settings.draft_review_enabled and provider.name != "mock" and research.summary.sources:
+        # The reviewer only knows sources, so it would remove the writer's own lines.
+        if (settings.draft_review_enabled and provider.name != "mock"
+                and research.summary.sources and story is None):
             generated, reviewed_seo = self._review_draft(
                 user, query, generated, seo, research, selected_provider,
             )
@@ -295,7 +337,7 @@ class GenerationService:
         self.articles.add_version(
             article,
             version=1,
-            content=generated.model_dump_json(),
+            content=self._document(generated, story=story).model_dump_json(),
             change_type="generation",
             seo_snapshot=seo.model_dump_json(),
         )
@@ -330,6 +372,34 @@ class GenerationService:
             seo=seo,
             seo_fallback_used=seo_fallback_used,
         )
+
+    def _answers_in(
+        self, answers: list[StoryAnswer], post_language: str, user: User, provider: LLMProvider,
+    ) -> list[StoryAnswer]:
+        """Translate for the draft prompt only; the article keeps the writer's own words."""
+        try:
+            translated, response = translate_answers(answers, post_language, provider)
+        except LLMError as exc:
+            # The draft model still gets the originals and is told the language.
+            logger.warning("story.translation_skipped",
+                           extra={"user_id": user.id, "error": type(exc).__name__})
+            return answers
+        self.generations.record(
+            user_id=user.id, kind="story_answers", provider=response.provider,
+            model=response.model, prompt_name=response.prompt_name,
+            prompt_version=response.prompt_version, status="success",
+            input_tokens=response.input_tokens, output_tokens=response.output_tokens,
+            latency_ms=response.latency_ms,
+        )
+        return translated
+
+    @staticmethod
+    def _document(article: GeneratedArticle, **owned: object) -> GeneratedArticle:
+        """Add server-owned parts that no model may write; plain drafts stay as they were."""
+        from ..schemas.media import ArticleDocument
+
+        present = {name: value for name, value in owned.items() if value}
+        return ArticleDocument(**article.model_dump(), **present) if present else article
 
     def _review_draft(
         self, user: User, query: str, article: GeneratedArticle, seo: SeoResult | None,
@@ -465,6 +535,7 @@ class GenerationService:
         stored = ArticleDocument.model_validate_json(latest.content)
         # Only text is sent to the model. Images and credits remain server-owned.
         current = GeneratedArticle.model_validate_json(latest.content)
+        prompt_version = "v2" if stored.story else "v1"
         if len(current.to_markdown()) > settings.max_rewrite_input_length:
             raise BadRequestError("Article too long to rewrite.", code="REWRITE_INPUT_TOO_LONG")
 
@@ -484,9 +555,10 @@ class GenerationService:
             response = call_with_fallback(
                 provider, lambda selected: selected.generate(
                     "rewrite",
-                    "v1",
+                    prompt_version,
                     {
-                        "article_markdown": current.to_markdown(),
+                        "article_markdown": (with_tags(current, stored.story)
+                                             if stored.story else current.to_markdown()),
                         "style_key": style_key,
                         "style_label": style["label"],
                         "style_guidance": style["guidance"],
@@ -510,7 +582,7 @@ class GenerationService:
                 provider=exc.provider or provider.name,
                 model=exc.model or provider.model,
                 prompt_name="rewrite",
-                prompt_version="v1",
+                prompt_version=prompt_version,
                 status="failed",
                 error_code=type(exc).__name__,
             )
@@ -521,6 +593,11 @@ class GenerationService:
             ) from exc
 
         rewritten: GeneratedArticle = response.data
+        story: ArticleStory | None = None
+        if stored.story:
+            story = take_own_lines(rewritten, stored.story.answers).present_in(
+                article_blocks(rewritten)
+            )
         if stored.photos:
             for index, section in enumerate(rewritten.sections):
                 if index < len(current.sections):
@@ -533,7 +610,7 @@ class GenerationService:
                     "or remove them before retrying.",
                     code="REWRITE_PHOTO_LAYOUT_CHANGED",
                 )
-            rewritten = ArticleDocument(**rewritten.model_dump(), photos=stored.photos)
+        rewritten = self._document(rewritten, photos=stored.photos, story=story)
         self.generations.record(
             user_id=user.id,
             article_id=article.id,

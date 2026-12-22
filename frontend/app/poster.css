@@ -236,3 +236,150 @@
     font-size: 14px;
   }
 }
+
+/* Your story: questions on one side, what the writer has told us on the other */
+.poster-button.is-line {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--poster-navy);
+  color: var(--poster-navy);
+}
+.poster-button.is-line:hover:not(:disabled) {
+  background: #fff;
+}
+/* Also used in the workspace, to mark the writer's own sentences. */
+.own-line {
+  background: var(--poster-sky);
+  color: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.story {
+  display: flex;
+  flex-direction: column;
+}
+.story-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px clamp(20px, 4vw, 40px);
+}
+.story-panels {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+.story-ask {
+  padding: clamp(28px, 5vw, 72px);
+  background: var(--poster-yellow);
+}
+.story-ask > * {
+  max-width: 640px;
+}
+.story-ask .poster-title {
+  margin-block: 14px 16px;
+  font-size: clamp(42px, 5vw, 76px);
+}
+/* A question can be long; the answer and the buttons should still fit on a laptop. */
+.story-ask form .poster-title {
+  font-size: clamp(36px, 3.6vw, 56px);
+}
+.story-lead {
+  max-width: 44ch;
+  margin-bottom: 24px;
+  font-size: 19px;
+}
+.story-ask .poster-input,
+.story-answer {
+  background: #fff;
+}
+.story-answer {
+  display: block;
+  width: 100%;
+  padding: 16px;
+  border: 0;
+  border-bottom: 4px solid var(--poster-navy);
+  font-size: 19px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.story-answer::placeholder {
+  color: #5b648f;
+}
+.story-answer:focus {
+  border-color: var(--poster-red);
+  outline: none;
+}
+.story-actions,
+.story-speech {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 16px;
+}
+.story-speech select {
+  height: 52px;
+  padding: 0 12px;
+  background: #fff;
+  font-weight: 600;
+}
+.story-languages {
+  display: flex;
+  flex-wrap: wrap;
+}
+.story-languages label {
+  position: relative;
+  padding: 11px 18px;
+  background: #fff;
+  cursor: pointer;
+  font-weight: 700;
+}
+.story-languages input {
+  position: absolute;
+  inset: 0;
+  appearance: none;
+  cursor: pointer;
+}
+.story-languages label:has(:checked) {
+  background: var(--poster-navy);
+  color: #fff;
+}
+.story-languages label:has(:focus-visible) {
+  outline: 3px solid var(--poster-red);
+  outline-offset: 2px;
+}
+.story-so-far {
+  padding: clamp(28px, 4vw, 56px);
+}
+.story-so-far h2 {
+  margin-bottom: 20px;
+  font-size: clamp(30px, 3vw, 46px);
+  font-stretch: 80%;
+  font-weight: 800;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.story-told {
+  margin-bottom: 20px;
+}
+.story-told .own-line {
+  margin-top: 6px;
+  padding: 12px 14px;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.story-count {
+  margin-top: 28px;
+  padding: 18px 20px;
+  background: var(--poster-navy);
+  color: #fff;
+  font-size: 18px;
+}
+@media (max-width: 899px) {
+  .story-panels {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

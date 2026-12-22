@@ -5,6 +5,7 @@ import {
   articleDetailSchema,
   articleListSchema,
   rewriteStylesSchema,
+  storyQuestionsSchema,
   versionListSchema,
   type ArticleDetail,
   type ArticleContent,
@@ -16,16 +17,30 @@ import {
   type PhotoChoice,
 } from "./schemas";
 
+export type PostLanguage = "english" | "hindi" | "hinglish";
+
 export async function generateArticle(
   query: string,
   requestKey: string = crypto.randomUUID(),
+  story: { question: string; answer: string }[] = [],
+  /** Answers may be in another language than the post, so a story draft says which. */
+  language?: PostLanguage,
 ): Promise<ArticleDetail> {
   const payload = await apiFetch<unknown>("/api/v1/articles", {
     method: "POST",
     headers: { "Idempotency-Key": requestKey },
-    body: JSON.stringify({ query }),
+    body: JSON.stringify(story.length ? { query, story, language } : { query }),
   });
   return articleDetailSchema.parse(payload);
+}
+
+/** Questions about the writer's own experience of a topic. */
+export async function fetchStoryQuestions(query: string) {
+  const payload = await apiFetch<unknown>("/api/v1/articles/story-questions", {
+    method: "POST",
+    body: JSON.stringify({ query }),
+  });
+  return storyQuestionsSchema.parse(payload);
 }
 
 export async function listArticles(

@@ -91,6 +91,13 @@ export const articleContentSchema = z.object({
   sections: z.array(articleSectionSchema),
   conclusion: z.string(),
   photos: z.array(articlePhotoSchema).optional(),
+  /** The writer's own answers, and the sentences the draft took from them. */
+  story: z
+    .object({
+      answers: z.array(z.object({ question: z.string(), answer: z.string() })),
+      lines: z.array(z.object({ answer: z.number(), text: z.string() })),
+    })
+    .nullish(),
   research: z
     .object({
       status: z.enum(["unresearched", "sources_retrieved"]),
@@ -153,6 +160,12 @@ export const versionListSchema = z.object({
   items: z.array(versionItemSchema),
 });
 export type VersionList = z.infer<typeof versionListSchema>;
+
+export const storyQuestionsSchema = z.object({
+  questions: z.array(z.object({ question: z.string(), why: z.string() })).min(1),
+  tailored: z.boolean(),
+});
+export type StoryQuestion = z.infer<typeof storyQuestionsSchema>["questions"][number];
 
 export const rewriteStylesSchema = z.object({
   styles: z.array(z.object({ key: z.string(), label: z.string() })),

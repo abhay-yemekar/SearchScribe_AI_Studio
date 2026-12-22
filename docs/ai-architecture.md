@@ -148,6 +148,24 @@ Prompts are versioned files in `app/ai/prompts/` rendered with Jinja2 (strict un
 
 Every generation row records `prompt_name` + `prompt_version`, so AI behavior is reproducible and debuggable.
 
+### Your story
+
+A draft with answers uses `article_generation/v6`: v5 plus the writer's experience. Two
+steps don't rely on the model following instructions, because real runs showed it
+didn't always:
+
+- `story_answers/v1` puts the answers into the post's language first. Asked to translate
+  while writing, `gpt-oss-120b` copied Hinglish into an English post. An answer that
+  loses a number keeps its original words.
+- `keep_every_answer` adds any answer the draft left out. One run dropped two of three.
+
+The model wraps retold answers in `<y1>…</y1>` tags. `app/ai/story.py` removes them before
+anything is stored and keeps the wrapped text as `content.story.lines`. Draft review is
+skipped for these posts: it only knows sources, so it would remove the writer's lines.
+Rewrites of them use `rewrite/v2`, which carries the tags over.
+
+Checked with `gpt-oss-120b` on Groq (December 2026), not yet with Gemini.
+
 ## Structured output
 
 The LLM returns structured JSON validated into Pydantic models:

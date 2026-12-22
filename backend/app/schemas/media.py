@@ -9,6 +9,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from ..ai.schemas import GeneratedArticle
+from .story import ArticleStory
 
 LICENSES = {
     **{
@@ -99,6 +100,7 @@ class ArticlePhoto(PhotoAsset):
 
 class ArticleDocument(GeneratedArticle):
     photos: list[ArticlePhoto] = Field(default_factory=list, max_length=4)
+    story: ArticleStory | None = None
 
     @model_validator(mode="after")
     def photo_placements(self) -> ArticleDocument:

@@ -23,10 +23,12 @@ from ...schemas.article import (
     VersionListOut,
 )
 from ...schemas.media import PhotoSearchOut, SavePhotosRequest
+from ...schemas.story import StoryQuestionsOut, StoryQuestionsRequest
 from ...services.article_service import ArticleService
 from ...services.generation_service import GenerationService
 from ...services.operation_service import OperationService
 from ...services.photo_service import search_photos
+from ...services.story_service import StoryService
 from ..deps import get_current_user, require_verified_email, user_rate_limit
 
 router = APIRouter(prefix="/articles", tags=["articles"])
@@ -49,12 +51,36 @@ def generate_article(
     current_user: User = Depends(get_current_user),
     request_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> ArticleDetailOut:
+    # Without a story the payload, and so the retry fingerprint, is what it always was.
+    story: dict[str, object] = {
+        "story": [item.model_dump() for item in payload.story], "language": payload.language,
+    } if payload.story else {}
     article_id, key = OperationService(db).run(
-        current_user.id, request_key, "generation", {"query": payload.query},
-        lambda: GenerationService(db).generate_article(current_user, payload.query).article.id,
+        current_user.id, request_key, "generation",
+        {"query": payload.query, **story},
+        lambda: GenerationService(db).generate_article(
+            current_user, payload.query, payload.story, payload.language,
+        ).article.id,
     )
     response.headers["X-Generation-Request"] = key
     return ArticleService(db).get_article(current_user, article_id)
+
+
+@router.post(
+    "/story-questions",
+    response_model=StoryQuestionsOut,
+    summary="Questions about the writer's own experience of a topic",
+    dependencies=[
+        Depends(require_verified_email),
+        user_rate_limit("story-questions", settings.rate_limit_generation_per_minute),
+    ],
+)
+def story_questions(
+    payload: StoryQuestionsRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> StoryQuestionsOut:
+    return StoryService(db).questions(current_user, payload.query)
 
 
 @router.get(
