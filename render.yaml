@@ -9,7 +9,9 @@ services:
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: python -m app.start
-    healthCheckPath: /api/v1/ready
+    # Polled every few seconds: use the probe that never queries the database,
+    # or Neon cannot scale to zero and its monthly compute runs out.
+    healthCheckPath: /api/v1/health
     autoDeployTrigger: "off"
     envVars:
       - key: PYTHON_VERSION

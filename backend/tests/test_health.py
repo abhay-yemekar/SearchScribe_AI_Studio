@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+from typing import Any
+
+import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_health_returns_ok(client: TestClient) -> None:
@@ -15,6 +22,25 @@ def test_ready_returns_ready(client: TestClient) -> None:
     response = client.get("/api/v1/ready")
     assert response.status_code == 200
     assert response.json() == {"status": "ready"}
+
+
+def test_only_the_readiness_probe_queries_the_database(client: TestClient, db_engine: Any) -> None:
+    statements: list[str] = []
+    event.listen(db_engine, "before_cursor_execute", lambda *args: statements.append(args[2]))
+
+    client.get("/api/v1/health")
+    assert statements == []
+    client.get("/api/v1/ready")
+    assert statements == ["SELECT 1"]
+
+
+@pytest.mark.parametrize("config", ["render.yaml", "backend/Dockerfile"])
+def test_host_health_checks_let_the_database_sleep(config: str) -> None:
+    # Hosts poll every few seconds. Polling /ready never lets Neon scale to zero,
+    # and once its quota is gone the API cannot start.
+    text = (REPO_ROOT / config).read_text(encoding="utf-8")
+    assert "/api/v1/health" in text
+    assert "/api/v1/ready" not in text
 
 
 def test_every_response_carries_request_id(client: TestClient) -> None:

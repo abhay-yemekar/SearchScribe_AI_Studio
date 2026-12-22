@@ -87,7 +87,7 @@ would otherwise select local SQLite. Production settings now fail closed.
 | Root / branch | `backend` / `main` after PR merge |
 | Build | `pip install -r requirements.txt` |
 | Start | `python -m app.start` |
-| Health check | `/api/v1/ready` |
+| Health check | `/api/v1/health` (never `/ready`, see below) |
 | `PYTHON_VERSION` | `3.12.11` (same minor version as CI) |
 | `APP_ENV` | `production` |
 | `DATABASE_URL` | Dedicated Neon direct URL with TLS |
@@ -110,6 +110,15 @@ The entrypoint applies Alembic migrations before serving, exits on migration
 failure, and binds Render's `PORT` (default 8000 locally). Render Free does not
 provide the paid pre-deploy step. Run one instance/worker; concurrent migration
 runners require a separate migration job or lock before scaling.
+
+Render polls the health check every few seconds, and `/ready` queries the
+database each time. Polling `/ready` keeps Neon from scaling to zero, which can
+use up the Free plan's monthly compute; Neon then refuses connections, so
+migrations fail and the API cannot start. Point health checks and uptime
+monitors at `/health`, and call `/ready` by hand after a deploy. `render.yaml`
+does not configure the existing service: change its path in the dashboard under
+**Settings → Health Checks**.
+
 See [Render Python versions](https://render.com/docs/python-version) and
 [Blueprint settings](https://render.com/docs/blueprint-spec).
 
@@ -281,6 +290,6 @@ GitHub Actions (`.github/workflows/ci.yml`) on every push and PR:
 - [ ] Same `PROXY_SHARED_SECRET` on the frontend and API so rate limits see the real client IP
 - [ ] Log shipping for the JSON logs (`generation.*`, `auth.*`, `http.request` events)
 - [ ] Multiple replicas → swap the in-memory rate limiter for the Redis backend
-- [ ] Monitor `/api/v1/health` (liveness) and `/api/v1/ready` (readiness)
+- [ ] Host health check and uptime monitor on `/api/v1/health`; `/api/v1/ready` queries the database, so only call it by hand
 - [ ] `/api/v1/version` shows the deployed commit, and the database is on `alembic_head`
 - [ ] Sentry DSNs set on the API and frontend, with an email alert for new issues
