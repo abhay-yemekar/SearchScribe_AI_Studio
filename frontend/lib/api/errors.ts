@@ -26,3 +26,13 @@ export class ApiError extends Error {
 export function isApiError(value: unknown): value is ApiError {
   return value instanceof ApiError;
 }
+
+/**
+ * Our API never answered: the network failed (fetch throws a TypeError), or a
+ * host or proxy replied in its place without our error envelope (HTTP_<status>).
+ */
+export function isUnreachable(error: unknown): boolean {
+  return (
+    error instanceof TypeError || (isApiError(error) && error.code.startsWith("HTTP_"))
+  );
+}

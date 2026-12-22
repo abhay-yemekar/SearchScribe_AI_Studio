@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { z } from "zod";
 import { apiFetch } from "@/lib/api/client";
+import { isUnreachable } from "@/lib/api/errors";
 
 const challengeSchema = z.discriminatedUnion("enabled", [
   z.object({ enabled: z.literal(false) }),
@@ -36,14 +37,17 @@ type GoogleSdk = {
 export default function GoogleSignIn({
   onCredential,
   onError,
+  onUnreachable,
   showUnavailableMessage = false,
   challengeLoader = loginChallenge,
-  unavailableMessage = "Google sign-in is unavailable on this instance. Continue with email and password.",
-  failureMessage = "Google sign-in is unavailable. Password login is still available.",
+  unavailableMessage = "Google login isn't available here. Use your email and password.",
+  failureMessage = "Google login didn't load. You can still use your email and password.",
   verificationLabel = "Verifying Google sign-in…",
 }: {
   onCredential: (credential: string) => Promise<void>;
   onError: (message: string) => void;
+  /** Called instead of onError when the API can't be reached at all. */
+  onUnreachable?: () => void;
   showUnavailableMessage?: boolean;
   challengeLoader?: () => Promise<unknown>;
   unavailableMessage?: string;
@@ -60,12 +64,14 @@ export default function GoogleSignIn({
   const container = useRef<HTMLDivElement>(null);
   const callback = useRef(onCredential);
   const errorCallback = useRef(onError);
+  const unreachableCallback = useRef(onUnreachable);
   const active = useRef(false);
   const processing = useRef(false);
   const generation = useRef(0);
   useEffect(() => {
     callback.current = onCredential;
     errorCallback.current = onError;
+    unreachableCallback.current = onUnreachable;
   });
 
   useEffect(() => {
@@ -82,11 +88,13 @@ export default function GoogleSignIn({
           setLoadFailed(false);
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!cancelled) {
           setLoadFailed(true);
           setChallenge(null);
-          errorCallback.current(failureMessage);
+          if (unreachableCallback.current && isUnreachable(error))
+            unreachableCallback.current();
+          else errorCallback.current(failureMessage);
         }
       });
     return () => {
@@ -136,7 +144,8 @@ export default function GoogleSignIn({
       theme: "outline",
       size: "large",
       text: "signin_with",
-      width: 280,
+      // Google allows 200 to 400px; fill the form's column up to that.
+      width: Math.min(400, container.current.clientWidth || 280),
     });
   }, [challenge]);
 
@@ -151,23 +160,20 @@ export default function GoogleSignIn({
           setLoadFailed(false);
           setAttempt((value) => value + 1);
         }}
-        className="my-4 block text-sm font-medium underline underline-offset-4"
+        className="mb-4 block font-medium underline underline-offset-4"
       >
         Retry Google connection
       </button>
     );
   if (!challenge?.enabled) {
     return challenge?.enabled === false && showUnavailableMessage ? (
-      <p
-        role="status"
-        className="my-4 text-center text-xs leading-relaxed text-slate-600"
-      >
+      <p role="status" className="mb-4 leading-relaxed">
         {unavailableMessage}
       </p>
     ) : null;
   }
   return (
-    <div className="my-4 flex flex-col items-center gap-2">
+    <div className="mb-4 flex min-h-10 flex-col gap-2">
       <Script
         src="https://accounts.google.com/gsi/client"
         strategy="afterInteractive"
@@ -179,11 +185,7 @@ export default function GoogleSignIn({
         }}
       />
       <div ref={container} className={busy ? "pointer-events-none opacity-60" : ""} />
-      {busy && (
-        <p role="status" className="text-sm text-slate-600">
-          {verificationLabel}
-        </p>
-      )}
+      {busy && <p role="status">{verificationLabel}</p>}
     </div>
   );
 }

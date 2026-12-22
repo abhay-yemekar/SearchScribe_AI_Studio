@@ -21,7 +21,7 @@ test.describe("SearchScribe happy path (mock AI provider)", () => {
       .click();
     await page.getByLabel("Name").fill("E2E Tester");
     await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill("e2e-password-1");
+    await page.getByLabel("Password", { exact: true }).fill("e2e-password-1");
     await page.getByRole("button", { name: /^Sign up$/ }).click();
 
     // --- Dashboard (session restored via refresh cookie) ---
@@ -97,7 +97,7 @@ test.describe("SearchScribe happy path (mock AI provider)", () => {
 
     // Dashboard is protected after logout.
     await page.goto("/dashboard");
-    await expect(page.getByRole("heading", { name: /welcome to/i })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Back to work" })).toBeVisible({
       timeout: 15_000,
     });
   });

@@ -153,9 +153,7 @@ export default function AccountPage() {
               {user && !user.email_verified && (
                 <>
                   <p className="my-4 text-sm leading-relaxed text-slate-600">
-                    Request a verification email, then follow its instructions to confirm
-                    your address. Email delivery must be configured for messages to
-                    arrive.
+                    We&apos;ll email you a link. Open it to confirm this address.
                   </p>
                   <button
                     type="button"

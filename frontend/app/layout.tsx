@@ -1,7 +1,13 @@
 import "./globals.css";
 import type { Metadata } from "next";
 import Providers from "./providers";
-import { Manrope, DM_Serif_Display, IBM_Plex_Mono } from "next/font/google";
+import "./poster.css";
+import {
+  Bricolage_Grotesque,
+  DM_Serif_Display,
+  IBM_Plex_Mono,
+  Manrope,
+} from "next/font/google";
 
 const sans = Manrope({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 const display = DM_Serif_Display({
@@ -18,6 +24,13 @@ const mono = IBM_Plex_Mono({
   display: "swap",
 });
 
+const poster = Bricolage_Grotesque({
+  subsets: ["latin"],
+  axes: ["wdth", "opsz"],
+  variable: "--font-poster",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://searchscribe-ai.vercel.app"),
   title: "SearchScribe | An open-source writing studio",
@@ -30,7 +43,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     // Font variables on <html>: Tailwind 4 resolves its theme (preflight's
     // code/kbd font, --default-font-family) at the root element.
-    <html lang="en" className={`${sans.variable} ${display.variable} ${mono.variable}`}>
+    <html
+      lang="en"
+      className={`${sans.variable} ${display.variable} ${mono.variable} ${poster.variable}`}
+    >
       <body className="antialiased">
         <Providers>{children}</Providers>
       </body>

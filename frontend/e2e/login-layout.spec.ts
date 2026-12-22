@@ -16,7 +16,7 @@ for (const viewport of [
     await page.goto("/login?mode=signup");
     await expect(page.getByRole("heading", { name: "Create account" })).toBeVisible();
     await expect(
-      page.getByText("Google sign-in is unavailable on this instance.", { exact: false }),
+      page.getByText("Google login isn't available here.", { exact: false }),
     ).toBeVisible();
 
     const back = page.getByRole("link", { name: "Back to SearchScribe" });
@@ -90,7 +90,7 @@ test("login fits a short desktop and validation remains reachable by scrolling",
   expect(
     await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight),
   ).toBe(true);
-  const submit = page.getByRole("button", { name: "Login", exact: true });
+  const submit = page.getByRole("button", { name: "Log in", exact: true });
   const switchMode = page.getByRole("button", { name: "Don't have an account? Sign up" });
   for (const control of [submit, switchMode]) {
     const box = await control.boundingBox();
@@ -141,10 +141,10 @@ test("shows the login form while a slow session check is pending", async ({ page
     await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
     await page.getByLabel("Email", { exact: true }).fill("reader@example.com");
     await expect(page.getByRole("status")).toContainText("Checking your session");
-    await expect(page.getByRole("button", { name: "Login", exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeDisabled();
   } finally {
     releaseRefresh();
   }
-  await expect(page.getByRole("button", { name: "Login", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeEnabled();
   await expect(page.getByLabel("Email", { exact: true })).toHaveValue("reader@example.com");
 });

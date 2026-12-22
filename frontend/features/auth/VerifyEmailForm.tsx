@@ -5,11 +5,7 @@ import Link from "next/link";
 import { verifyEmail } from "@/lib/api/auth";
 import { isApiError } from "@/lib/api/errors";
 import { Spinner } from "@/components/shared/States";
-import RecoveryShell, {
-  recoveryButtonClass,
-  recoveryInputClass,
-  recoveryLinkClass,
-} from "./RecoveryShell";
+import RecoveryShell from "./RecoveryShell";
 import { recoveryError } from "./recovery-errors";
 import { isRecoveryToken, useFragmentToken } from "./useFragmentToken";
 
@@ -81,21 +77,21 @@ export default function VerifyEmailForm() {
       }
     >
       {done ? (
-        <p role="status" className="text-sm leading-relaxed">
+        <p role="status" className="leading-relaxed">
           Your email is verified. You can return to your account.
         </p>
       ) : link.status === "loading" ? (
         <p role="status">Opening verification link…</p>
       ) : link.status === "invalid" ? (
         <div>
-          <p role="alert" className="text-sm leading-relaxed">
+          <p role="alert" className="leading-relaxed">
             This verification link is invalid, expired, or already used. Request a new
             link from your account.
           </p>
           <Link
             ref={invalidLinkAction}
             href="/account"
-            className={`mt-5 block text-sm ${recoveryLinkClass}`}
+            className="mt-5 block poster-link"
           >
             Request a new verification link
           </Link>
@@ -104,11 +100,11 @@ export default function VerifyEmailForm() {
         <>
           {link.status === "missing" && (
             <div>
-              <p role="status" className="text-sm leading-relaxed">
+              <p role="status" className="leading-relaxed">
                 Open the verification link from your security email. If your email
                 contains a code instead, use the option below.
               </p>
-              <Link href="/account" className={`mt-5 block text-sm ${recoveryLinkClass}`}>
+              <Link href="/account" className="mt-5 block poster-link">
                 Request a new verification link
               </Link>
               <button
@@ -116,7 +112,7 @@ export default function VerifyEmailForm() {
                 aria-expanded={legacyOpen}
                 aria-controls="legacy-verification-form"
                 onClick={() => setLegacyOpen(!legacyOpen)}
-                className={`mt-5 text-sm ${recoveryLinkClass}`}
+                className="mt-5 poster-link"
               >
                 Have a code from an older email?
               </button>
@@ -133,12 +129,11 @@ export default function VerifyEmailForm() {
                 event.preventDefault();
                 void submit();
               }}
-              className="space-y-4"
               noValidate
             >
               {link.status === "missing" && (
                 <div>
-                  <label htmlFor="verification-code" className="mb-1 block text-sm">
+                  <label htmlFor="verification-code" className="poster-label">
                     Verification code
                   </label>
                   <input
@@ -147,29 +142,25 @@ export default function VerifyEmailForm() {
                     autoComplete="off"
                     autoCapitalize="none"
                     spellCheck={false}
-                    className={recoveryInputClass}
+                    className="poster-input"
                     value={code}
                     onChange={(event) => setCode(event.target.value)}
                     aria-invalid={!!codeError}
                     aria-describedby={codeError ? "verification-code-error" : undefined}
                   />
                   {codeError && (
-                    <p
-                      id="verification-code-error"
-                      role="alert"
-                      className="mt-1 text-sm text-rose-700"
-                    >
+                    <p id="verification-code-error" role="alert" className="poster-error">
                       {codeError}
                     </p>
                   )}
                 </div>
               )}
               {error && (
-                <p role="alert" className="text-sm text-rose-700">
+                <p role="alert" className="poster-error">
                   {error}
                 </p>
               )}
-              <button type="submit" disabled={busy} className={recoveryButtonClass}>
+              <button type="submit" disabled={busy} className="poster-button w-full">
                 {busy && (
                   <span aria-hidden="true">
                     <Spinner />
@@ -177,7 +168,7 @@ export default function VerifyEmailForm() {
                 )}
                 {busy ? "Confirming email…" : "Confirm email"}
               </button>
-              <p className="text-xs leading-relaxed text-slate-600">
+              <p className="text-[15px]">
                 Need a new link? Sign in and request one from your account.
               </p>
             </form>
@@ -185,7 +176,7 @@ export default function VerifyEmailForm() {
         </>
       )}
       {(done || link.status === "ready") && (
-        <Link href="/account" className={`mt-5 block text-sm ${recoveryLinkClass}`}>
+        <Link href="/account" className="mt-5 block poster-link">
           {done ? "Go to account" : "Sign in or open your account"}
         </Link>
       )}
