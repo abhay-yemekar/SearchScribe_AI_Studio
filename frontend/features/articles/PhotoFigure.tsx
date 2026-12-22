@@ -3,7 +3,7 @@ import type { PhotoAsset } from "@/lib/api/schemas";
 
 export default function PhotoFigure({ photo, alt }: { photo: PhotoAsset; alt: string }) {
   return (
-    <figure className="my-6 overflow-hidden rounded-xl border border-stone-200 bg-stone-50 font-sans">
+    <figure className="post-photo">
       <a
         href={photo.source_url}
         target="_blank"
@@ -20,7 +20,7 @@ export default function PhotoFigure({ photo, alt }: { photo: PhotoAsset; alt: st
           referrerPolicy="no-referrer"
         />
       </a>
-      <figcaption className="wrap-break-word px-4 py-3 text-xs leading-relaxed text-slate-600">
+      <figcaption className="wrap-break-word">
         <span>{photo.title} — </span>
         <a
           href={photo.source_url}

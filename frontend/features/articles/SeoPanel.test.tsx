@@ -66,9 +66,7 @@ describe("SeoPanel", () => {
     const fallback: Seo = { ...seo, review_status: "needs_review" };
     const view = render(<SeoPanel seo={fallback} saving={false} onSave={onSave} />);
     expect(screen.getByText("Needs review")).toBeVisible();
-    expect(
-      screen.getByText(/article may have changed, or SEO generation/i),
-    ).toBeVisible();
+    expect(screen.getByText(/post may have changed, or SEO generation/i)).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Edit SEO" }));
     await user.clear(screen.getByLabelText(/seo title/i));

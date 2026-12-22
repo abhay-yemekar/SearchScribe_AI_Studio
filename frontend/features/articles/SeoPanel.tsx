@@ -10,16 +10,13 @@ import { useEditorDraft, type EditorDraft } from "./useEditorDraft";
 
 const MAX_KEYWORDS = 15;
 
-const field =
-  "mt-1 w-full rounded-lg border border-stone-300 bg-stone-50 px-3 py-2 text-sm text-slate-900 outline-hidden focus:border-teal-600 focus:ring-2 focus:ring-teal-100";
+const field = "poster-input";
 
 function LengthMeter({ value, limit }: { value: number; limit: number }) {
   const over = value > limit;
   const near = value > limit * 0.9;
   return (
-    <span
-      className={`text-xs ${over ? "text-rose-700" : near ? "text-amber-700" : "text-teal-700"}`}
-    >
+    <span className={over ? "poster-error" : near ? "font-bold" : undefined}>
       {value}/{limit} {over ? "— too long for SERP display" : ""}
     </span>
   );
@@ -31,12 +28,12 @@ function SeoReviewStatus({ seo, editing = false }: { seo: Seo; editing?: boolean
     generated: {
       title: "AI draft — review before publishing",
       description:
-        "Check the title, description, and keywords against the article before publishing.",
+        "Check the title, description, and keywords against the post before publishing.",
     },
     needs_review: {
       title: "Needs review",
       description:
-        "These details need another review: the article may have changed, or SEO generation could not complete. Edit the title, description, and keywords before publishing.",
+        "These details need another review: the post may have changed, or SEO generation could not complete. Edit the title, description, and keywords before publishing.",
     },
     edited: {
       title: "Edited by you",
@@ -52,14 +49,11 @@ function SeoReviewStatus({ seo, editing = false }: { seo: Seo; editing?: boolean
   const message = messages[status];
 
   return (
-    <section
-      aria-label="SEO review status"
-      className="rounded-lg border border-stone-200 bg-stone-50 px-4 py-3 text-slate-800"
-    >
-      <h3 className="font-semibold text-slate-900">{message.title}</h3>
-      <p className="mt-1 text-sm leading-relaxed">{message.description}</p>
+    <section aria-label="SEO review status" className="poster-note is-plain">
+      <h3 className="font-bold">{message.title}</h3>
+      <p className="mt-1">{message.description}</p>
       {editing ? (
-        <p className="mt-2 text-xs text-slate-600">
+        <p className="mt-2">
           This status applies to the saved version. Your changes have not been saved.
         </p>
       ) : null}
@@ -74,6 +68,7 @@ export default function SeoPanel({
   initialDraft,
   onDraftChange,
   requestDiscard,
+  locked,
 }: {
   seo: Seo | null;
   saving: boolean;
@@ -81,6 +76,8 @@ export default function SeoPanel({
   initialDraft?: EditorDraft<Seo | null>;
   onDraftChange?: (draft: EditorDraft<Seo | null>) => void;
   requestDiscard?: (action: () => void) => void;
+  /** Why editing can't start now, when another part has unsaved changes. */
+  locked?: string;
 }) {
   const {
     draft,
@@ -104,7 +101,7 @@ export default function SeoPanel({
 
   if (!seo || !draft) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-slate-500">
+      <div className="poster-note is-plain">
         SEO metadata will appear here after generation.
       </div>
     );
@@ -114,7 +111,7 @@ export default function SeoPanel({
     const extraKeywords = draft.keywords.length - MAX_KEYWORDS;
     return (
       <form
-        className="mx-auto max-w-3xl space-y-5 text-sm"
+        className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
           void submit({
@@ -126,7 +123,7 @@ export default function SeoPanel({
       >
         <SeoReviewStatus seo={seo} editing />
         <fieldset disabled={saving} className="space-y-5">
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label className="poster-label">
             <span className="flex items-center justify-between">
               SEO Title
               <LengthMeter value={draft.title.length} limit={SEO_LIMITS.title} />
@@ -140,7 +137,7 @@ export default function SeoPanel({
             />
           </label>
 
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label className="poster-label">
             <span className="flex items-center justify-between">
               Meta Description
               <LengthMeter
@@ -149,7 +146,8 @@ export default function SeoPanel({
               />
             </span>
             <textarea
-              className={`${field} min-h-24`}
+              className={field}
+              rows={4}
               value={draft.description}
               maxLength={400}
               required
@@ -159,7 +157,7 @@ export default function SeoPanel({
             />
           </label>
 
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label className="poster-label">
             Keywords
             <RawInput
               className={field}
@@ -173,9 +171,7 @@ export default function SeoPanel({
             />
             <span
               id="seo-keywords-help"
-              className={`mt-1 block font-normal normal-case ${
-                extraKeywords > 0 ? "text-rose-700" : "text-slate-500"
-              }`}
+              className={extraKeywords > 0 ? "poster-error" : "poster-hint"}
             >
               {extraKeywords > 0
                 ? `Remove ${extraKeywords} keyword${extraKeywords === 1 ? "" : "s"}: up to ${MAX_KEYWORDS} are allowed.`
@@ -183,8 +179,8 @@ export default function SeoPanel({
             </span>
           </label>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <div className="space-y-5">
+            <label className="poster-label">
               Open Graph Title
               <input
                 className={field}
@@ -195,7 +191,7 @@ export default function SeoPanel({
                 }
               />
             </label>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <label className="poster-label">
               Robots
               <select
                 className={field}
@@ -210,10 +206,11 @@ export default function SeoPanel({
             </label>
           </div>
 
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label className="poster-label">
             Open Graph Description
             <textarea
-              className={`${field} min-h-20`}
+              className={field}
+              rows={3}
               value={draft.og_description ?? ""}
               maxLength={400}
               onChange={(event) =>
@@ -222,7 +219,7 @@ export default function SeoPanel({
             />
           </label>
 
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label className="poster-label">
             Canonical URL
             <input
               className={field}
@@ -240,7 +237,7 @@ export default function SeoPanel({
             <button
               type="button"
               onClick={cancel}
-              className="rounded-lg border border-stone-300 px-4 py-2 text-slate-700 hover:bg-stone-50"
+              className="poster-button is-line is-small"
             >
               Cancel
             </button>
@@ -252,7 +249,7 @@ export default function SeoPanel({
                 draft.keywords.every((keyword) => !keyword.trim()) ||
                 extraKeywords > 0
               }
-              className="flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800 disabled:opacity-60"
+              className="poster-button is-red is-small"
             >
               {saving ? <Spinner /> : <Save className="h-4 w-4" />}
               {saving ? "Saving…" : "Save version"}
@@ -267,96 +264,70 @@ export default function SeoPanel({
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 text-sm">
+    <div className="space-y-5">
       <SeoReviewStatus seo={seo} />
-      <div className="flex justify-end">
+      <div>
         <button
           type="button"
           onClick={start}
-          disabled={saving}
-          className="rounded-lg bg-teal-700 px-3 py-1.5 font-medium text-white hover:bg-teal-800"
+          disabled={saving || !!locked}
+          className="poster-button is-small"
         >
           Edit SEO
         </button>
+        {locked ? <p className="poster-hint">{locked}</p> : null}
       </div>
       <div>
         <div className="mb-1 flex items-center justify-between">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-            SEO Title
-          </h3>
+          <h3 className="poster-label">SEO Title</h3>
           <LengthMeter value={seo.title.length} limit={SEO_LIMITS.title} />
         </div>
-        <p className="rounded-lg border border-stone-200 bg-stone-50 p-3 text-slate-800">
-          {seo.title}
-        </p>
+        <p className="poster-box">{seo.title}</p>
       </div>
 
       <div>
         <div className="mb-1 flex items-center justify-between">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Meta Description
-          </h3>
+          <h3 className="poster-label">Meta Description</h3>
           <LengthMeter value={seo.description.length} limit={SEO_LIMITS.description} />
         </div>
-        <p className="rounded-lg border border-stone-200 bg-stone-50 p-3 text-slate-800">
-          {seo.description}
-        </p>
+        <p className="poster-box">{seo.description}</p>
       </div>
 
       <div>
-        <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
-          Keywords
-        </h3>
+        <h3 className="poster-label">Keywords</h3>
         <ul className="flex flex-wrap gap-2">
           {seo.keywords.map((keyword) => (
-            <li
-              key={keyword}
-              className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs text-teal-800"
-            >
+            <li key={keyword} className="poster-chip">
               {keyword}
             </li>
           ))}
         </ul>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-5">
         <div>
-          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Open Graph Title
-          </h3>
-          <p className="rounded-lg border border-stone-200 bg-stone-50 p-3 text-slate-800">
-            {seo.og_title ?? seo.title}
-          </p>
+          <h3 className="poster-label">Open Graph Title</h3>
+          <p className="poster-box">{seo.og_title ?? seo.title}</p>
         </div>
         <div>
-          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Robots
-          </h3>
-          <p className="rounded-lg border border-stone-200 bg-stone-50 p-3 text-slate-800">
-            {seo.robots}
-          </p>
+          <h3 className="poster-label">Robots</h3>
+          <p className="poster-box">{seo.robots}</p>
         </div>
       </div>
 
       <div>
-        <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
-          Open Graph Description
-        </h3>
-        <p className="rounded-lg border border-stone-200 bg-stone-50 p-3 text-slate-800">
-          {seo.og_description ?? seo.description}
-        </p>
+        <h3 className="poster-label">Open Graph Description</h3>
+        <p className="poster-box">{seo.og_description ?? seo.description}</p>
       </div>
 
       {seo.canonical_url ? (
         <div>
-          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Canonical URL
-          </h3>
+          <h3 className="poster-label">Canonical URL</h3>
           <a
             href={seo.canonical_url}
             target="_blank"
             rel="noreferrer"
-            className="block break-all rounded-lg border border-stone-200 bg-stone-50 p-3 text-teal-700 hover:text-teal-900"
+            className="poster-box poster-link block break-all"
           >
             {seo.canonical_url}
           </a>

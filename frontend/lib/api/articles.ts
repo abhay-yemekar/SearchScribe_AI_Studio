@@ -46,8 +46,10 @@ export async function fetchStoryQuestions(query: string) {
 export async function listArticles(
   limit: number,
   cursor?: string | null,
+  search = "",
 ): Promise<ArticleList> {
   const params = new URLSearchParams({ limit: String(limit) });
+  if (search) params.set("q", search);
   if (cursor) params.set("cursor", cursor);
   const payload = await apiFetch<unknown>(`/api/v1/articles?${params}`);
   return articleListSchema.parse(payload);

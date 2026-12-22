@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { apiFetch } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
@@ -9,6 +9,8 @@ const operationSchema = z.object({
   status: z.enum(["processing", "completed", "failed", "interrupted"]),
   article_id: z.number().int().positive().nullable(),
 });
+
+const CHANGED = "searchscribe:generation-request-changed";
 
 /** Only a request identifier is persisted, never credentials or article text. */
 export function useGenerationRecovery(userId: number) {
@@ -25,9 +27,23 @@ export function useGenerationRecovery(userId: number) {
   const [checking, setChecking] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // A request started on one page can end while another page shows it.
+  useEffect(() => {
+    const follow = (event: Event) => {
+      const changed = (event as CustomEvent<{ storageKey: string; key: string | null }>)
+        .detail;
+      if (changed.storageKey !== storageKey) return;
+      activeKey.current = changed.key;
+      setPendingKey(changed.key);
+    };
+    window.addEventListener(CHANGED, follow);
+    return () => window.removeEventListener(CHANGED, follow);
+  }, [storageKey]);
+
   function remember(key: string | null) {
     activeKey.current = key;
     setPendingKey(key);
+    window.dispatchEvent(new CustomEvent(CHANGED, { detail: { storageKey, key } }));
     try {
       if (key) sessionStorage.setItem(storageKey, key);
       else sessionStorage.removeItem(storageKey);

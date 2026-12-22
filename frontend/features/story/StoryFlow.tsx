@@ -49,9 +49,18 @@ export default function StoryFlow({ userId }: { userId: number }) {
   const language =
     draft.language ?? (/[\u0900-\u097f]/.test(topic) ? "hindi" : "english");
 
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const openArticle = (id: number) => {
     clear();
     void client.invalidateQueries({ queryKey: ["articles"] });
+    // Someone who has left this page finds the post in their list; don't move them.
+    if (!here.current) return;
     router.push(`/dashboard?article=${id}`);
   };
 
@@ -73,6 +82,12 @@ export default function StoryFlow({ userId }: { userId: number }) {
       if (isApiError(failure) && failure.code === "TOPIC_CLARIFICATION_REQUIRED")
         update({ step: "topic", clarification: failure.message, questions });
       else setError(actionErrorMessage(failure));
+      // Someone who has left this page reads it in the workspace instead.
+      if (!here.current)
+        client.setQueryData<{ actionError: string | null }>(
+          ["workspace-draft", userId],
+          (now) => now && { ...now, actionError: actionErrorMessage(failure) },
+        );
     },
   });
 

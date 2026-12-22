@@ -20,8 +20,8 @@ test("after a session expires, the next person on the tab never sees the last on
   expect(generated.status()).toBe(201);
 
   await page.goto("/dashboard");
-  const sidebar = page.getByRole("complementary", { name: "Article navigation" });
-  const privateRow = sidebar.getByRole("button", { name: /Private allotment notes/i });
+  const posts = page.getByRole("region", { name: "Your posts" });
+  const privateRow = posts.getByRole("button", { name: /Private allotment notes/i });
   await expect(privateRow.first()).toBeVisible();
 
   // Expire the session: the refresh cookie is gone and the next API call is a 401.
@@ -48,7 +48,7 @@ test("after a session expires, the next person on the tab never sees the last on
   await page.getByRole("button", { name: "Sign up", exact: true }).click();
 
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByText("No articles yet")).toBeVisible();
+  await expect(page.getByText("No posts yet.", { exact: false })).toBeVisible();
   expect(
     await page.evaluate(() => (window as unknown as { sawPrivate: boolean }).sawPrivate),
   ).toBe(false);

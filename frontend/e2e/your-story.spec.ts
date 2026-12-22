@@ -9,7 +9,7 @@ test("a post is built on the writer's own story, and marks their lines", async (
   await page.getByLabel("Password", { exact: true }).fill("e2e-password-1");
   await page.getByRole("button", { name: "Sign up", exact: true }).click();
 
-  await page.getByRole("textbox", { name: "Topic / search query" }).fill("Munnar");
+  await page.getByLabel("Topic", { exact: true }).fill("Munnar");
   await page.getByRole("button", { name: "Start with my story" }).click();
   await expect(page).toHaveURL(/\/write$/);
   await expect(
@@ -23,8 +23,10 @@ test("a post is built on the writer's own story, and marks their lines", async (
   await page.getByRole("button", { name: "Write my post" }).click();
 
   await expect(page).toHaveURL(/\/dashboard\?article=\d+$/);
-  await expect(page.getByText("2 lines in this post came from")).toBeVisible();
-  const own = page.locator("mark", { hasText: "Bus ki line do ghante ki thi." });
+  await expect(page.getByText("2 lines from your story")).toBeVisible();
+  const own = page.locator(".post-text > section mark, .post-text > p mark", {
+    hasText: "Bus ki line do ghante ki thi.",
+  });
   await expect(own).toBeVisible();
 
   // The article has its own address, and nothing about the marks reaches the export.

@@ -10,8 +10,7 @@ import PhotoFigure from "./PhotoFigure";
 import OwnText from "./OwnText";
 import { linesCodec, paragraphsCodec, RawTextarea } from "./RawTextField";
 
-const field =
-  "w-full rounded-lg border border-stone-300 bg-stone-50 px-3 py-2 text-sm text-slate-900 outline-hidden focus:border-teal-600 focus:ring-2 focus:ring-teal-100";
+const field = "poster-input";
 
 function wordCount(content: ArticleContent): number {
   const text = [
@@ -34,6 +33,7 @@ export default function ArticleEditor({
   initialDraft,
   onDraftChange,
   requestDiscard,
+  locked,
 }: {
   content: ArticleContent;
   saving: boolean;
@@ -41,6 +41,8 @@ export default function ArticleEditor({
   initialDraft?: EditorDraft<ArticleContent>;
   onDraftChange?: (draft: EditorDraft<ArticleContent>) => void;
   requestDiscard?: (action: () => void) => void;
+  /** Why editing can't start now, when another part has unsaved changes. */
+  locked?: string;
 }) {
   const {
     draft,
@@ -65,27 +67,29 @@ export default function ArticleEditor({
   if (!editing) {
     const own = content.story?.lines ?? [];
     return (
-      <div className="mx-auto max-w-3xl space-y-7 font-serif text-base leading-8 text-slate-700">
-        <div className="flex items-center justify-between border-b border-stone-200 pb-4 font-sans">
-          <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
+      <div className="post-text">
+        <div className="post-text-head">
+          <p>
             {wordCount(content)} words
-          </span>
+            {own.length ? (
+              <>
+                {" "}
+                <mark className="own-line px-1">
+                  {own.length === 1 ? "1 line" : `${own.length} lines`} from your story
+                </mark>
+              </>
+            ) : null}
+          </p>
           <button
             type="button"
             onClick={start}
-            disabled={saving}
-            className="rounded-lg bg-teal-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-800"
+            disabled={saving || !!locked}
+            className="poster-button is-small"
           >
-            Edit article
+            Edit post
           </button>
+          {locked ? <p className="poster-hint w-full">{locked}</p> : null}
         </div>
-        {own.length ? (
-          <p className="font-sans text-sm leading-6">
-            <mark className="own-line px-1 font-semibold">Your experience</mark>{" "}
-            {own.length === 1 ? "1 line" : `${own.length} lines`} in this post came from
-            your own story.
-          </p>
-        ) : null}
         {(content.photos ?? [])
           .filter((photo) => photo.section_id === null)
           .map((photo) => (
@@ -95,10 +99,8 @@ export default function ArticleEditor({
           <OwnText text={content.introduction} lines={own} />
         </p>
         {content.sections.map((section) => (
-          <section key={section.id} className="space-y-3">
-            <h2 className="pt-2 font-serif text-2xl font-semibold leading-tight text-slate-900">
-              {section.heading}
-            </h2>
+          <section key={section.id}>
+            <h2>{section.heading}</h2>
             {(content.photos ?? [])
               .filter((photo) => photo.section_id === section.id)
               .map((photo) => (
@@ -110,7 +112,7 @@ export default function ArticleEditor({
               </p>
             ))}
             {section.bullets.length ? (
-              <ul className="list-disc space-y-1 pl-5">
+              <ul>
                 {section.bullets.map((bullet, index) => (
                   <li key={index}>
                     <OwnText text={bullet} lines={own} />
@@ -120,9 +122,7 @@ export default function ArticleEditor({
             ) : null}
           </section>
         ))}
-        <h2 className="pt-2 font-serif text-2xl font-semibold text-slate-900">
-          Conclusion
-        </h2>
+        <h2>Conclusion</h2>
         <p>{content.conclusion}</p>
       </div>
     );
@@ -142,45 +142,41 @@ export default function ArticleEditor({
 
   return (
     <form
-      className="mx-auto max-w-3xl space-y-5"
+      className="space-y-6"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
-      <fieldset disabled={saving} className="space-y-5">
-        <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+      <fieldset disabled={saving} className="space-y-6">
+        <label className="poster-label">
           Title
           <input
-            className={`${field} mt-1`}
+            className={field}
             value={draft.title}
             maxLength={200}
             required
             onChange={(event) => setDraft({ ...draft, title: event.target.value })}
           />
         </label>
-        <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <label className="poster-label">
           Introduction
           <textarea
-            className={`${field} mt-1 min-h-28`}
+            className={field}
+            rows={5}
             value={draft.introduction}
             required
             onChange={(event) => setDraft({ ...draft, introduction: event.target.value })}
           />
         </label>
         {draft.sections.map((section, index) => (
-          <fieldset
-            key={section.id}
-            className="space-y-3 rounded-xl border border-stone-200 bg-stone-50/50 p-4"
-          >
+          <fieldset key={section.id} className="post-section">
             <div className="flex items-center justify-between">
-              <legend className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Section {index + 1}
-              </legend>
+              <legend className="poster-label">Section {index + 1}</legend>
               {(content.photos ?? []).some(
                 (photo) => photo.section_id === section.id,
               ) && (
-                <p className="text-xs text-slate-500">
+                <p className="poster-hint">
                   Photo attached. Removing this section also removes its photo from the
                   new version.
                 </p>
@@ -195,9 +191,9 @@ export default function ArticleEditor({
                       sections: draft.sections.filter((_, i) => i !== index),
                     })
                   }
-                  className="rounded-sm p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-700"
+                  className="desk-icon"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 aria-hidden className="h-5 w-5" />
                 </button>
               ) : null}
             </div>
@@ -210,14 +206,16 @@ export default function ArticleEditor({
             />
             <RawTextarea
               aria-label={`Section ${index + 1} paragraphs`}
-              className={`${field} min-h-32`}
+              className={field}
+              rows={7}
               value={section.paragraphs}
               codec={paragraphsCodec}
               onValueChange={(paragraphs) => changeSection(index, { paragraphs })}
             />
             <RawTextarea
               aria-label={`Section ${index + 1} bullets`}
-              className={`${field} min-h-20`}
+              className={field}
+              rows={3}
               placeholder="One bullet per line"
               value={section.bullets}
               codec={linesCodec}
@@ -241,31 +239,32 @@ export default function ArticleEditor({
               ],
             })
           }
-          className="flex items-center gap-2 rounded-lg border border-stone-300 px-3 py-2 text-sm text-slate-700 hover:border-teal-600 hover:text-teal-800"
+          className="poster-button is-line is-small"
         >
           <Plus className="h-4 w-4" /> Add section
         </button>
-        <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <label className="poster-label">
           Conclusion
           <textarea
-            className={`${field} mt-1 min-h-28`}
+            className={field}
+            rows={5}
             value={draft.conclusion}
             required
             onChange={(event) => setDraft({ ...draft, conclusion: event.target.value })}
           />
         </label>
-        <div className="flex justify-end gap-2">
+        <div className="post-save">
           <button
             type="button"
             onClick={cancel}
-            className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-slate-700 hover:bg-stone-50"
+            className="poster-button is-line is-small"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving || !dirty}
-            className="flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60"
+            className="poster-button is-red is-small"
           >
             {saving ? <Spinner /> : <Save className="h-4 w-4" />}
             {saving ? "Saving…" : "Save version"}

@@ -49,18 +49,20 @@ test("one refresh restores the profile and public navigation reuses it", async (
     await expect(
       page.getByRole("heading", { name: "Opening your workspace", exact: true }),
     ).toBeVisible();
-    await expect(page.getByRole("link", { name: "Website", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "SearchScribe home", exact: true }),
+    ).toBeVisible();
   } finally {
     releaseRefresh();
   }
   await expect(
-    page.getByRole("heading", { name: "Article workspace", exact: true }),
+    page.getByRole("heading", { name: "Your posts", exact: true }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Website", exact: true }).click();
+  await page.getByRole("link", { name: "SearchScribe home", exact: true }).click();
   await page.getByRole("link", { name: "Features", exact: true }).first().click();
   await page.getByRole("link", { name: "Open workspace", exact: true }).first().click();
   await expect(
-    page.getByRole("heading", { name: "Article workspace", exact: true }),
+    page.getByRole("heading", { name: "Your posts", exact: true }),
   ).toBeVisible();
   expect(requests.filter((value) => value.endsWith("/refresh"))).toHaveLength(1);
   expect(requests.filter((value) => value.endsWith("/me"))).toHaveLength(0);
@@ -101,7 +103,10 @@ test("capture current product media with a synthetic mock account", async ({ pag
   expect(await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))).toEqual(
     { width: 1920, height: 1080 },
   );
-  await page.screenshot({ path: path.join(media, "studio-home-4k.png"), style: screenshotStyle });
+  await page.screenshot({
+    path: path.join(media, "studio-home-4k.png"),
+    style: screenshotStyle,
+  });
   await page
     .getByRole("img", { name: /Sculptural paper folds/ })
     .scrollIntoViewIfNeeded();
@@ -115,7 +120,10 @@ test("capture current product media with a synthetic mock account", async ({ pag
   await page
     .locator(".editorial-section")
     .evaluate((element) => element.scrollIntoView({ block: "start" }));
-  await page.screenshot({ path: path.join(media, "studio-editorial-4k.png"), style: screenshotStyle });
+  await page.screenshot({
+    path: path.join(media, "studio-editorial-4k.png"),
+    style: screenshotStyle,
+  });
   const account = await page.request.post(`${api}/api/v1/auth/signup`, {
     data: {
       name: "Demo Writer",
@@ -133,25 +141,23 @@ test("capture current product media with a synthetic mock account", async ({ pag
   await page.goto("/dashboard");
   await page
     .getByRole("button", { name: /^A Practical Guide to Planning a reading routine v1/ })
+    .first()
     .click();
-  await expect(
-    page.getByRole("tabpanel", { name: "Article", exact: true }),
-  ).toBeVisible();
-  await page.screenshot({ path: path.join(media, "studio-workspace-4k.png"), style: screenshotStyle });
+  await expect(page.getByRole("region", { name: "Post", exact: true })).toBeVisible();
+  await page.screenshot({
+    path: path.join(media, "studio-workspace-4k.png"),
+    style: screenshotStyle,
+  });
   await page.setViewportSize({ width: 1440, height: 900 });
-  const tabs = [
-    "Article",
-    "SEO Metadata",
-    "HTML Preview",
-    "Sources",
-    "Versions",
-    "Article",
-  ];
+  const tabs = ["Sources", "SEO", "Photos", "Versions", "Preview"];
   for (const [index, name] of tabs.entries()) {
     await page.getByRole("tab", { name, exact: true }).click();
     await expect(page.getByRole("tabpanel", { name, exact: true })).toBeVisible();
-    if (name === "HTML Preview")
+    if (name === "Preview")
       await expect(page.getByTitle(/^HTML preview of /)).toBeVisible();
-    await page.screenshot({ path: path.join(media, ".workflow-frames", `${index}.png`), style: screenshotStyle });
+    await page.screenshot({
+      path: path.join(media, ".workflow-frames", `${index}.png`),
+      style: screenshotStyle,
+    });
   }
 });

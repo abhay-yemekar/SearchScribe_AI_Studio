@@ -126,13 +126,17 @@ class ArticleService:
     def get_article(self, user: User, article_id: int) -> ArticleDetailOut:
         return self._detail(self._require_article(user, article_id))
 
-    def list_articles(self, user: User, *, limit: int, cursor: str | None) -> ArticleListOut:
+    def list_articles(
+        self, user: User, *, limit: int, cursor: str | None, search: str = "",
+    ) -> ArticleListOut:
         if cursor is not None and (
             not cursor.isascii() or not cursor.isdecimal() or len(cursor) > 18 or int(cursor) < 1
         ):
             raise BadRequestError("Invalid article cursor.", code="INVALID_CURSOR")
         cursor_id = int(cursor) if cursor else None
-        fetched = self.articles.list_for_user(user.id, limit=limit + 1, cursor=cursor_id)
+        fetched = self.articles.list_for_user(
+            user.id, limit=limit + 1, cursor=cursor_id, search=search,
+        )
         rows = fetched[:limit]
         latest_by_id = self.articles.latest_versions([row.id for row in rows])
         items = []

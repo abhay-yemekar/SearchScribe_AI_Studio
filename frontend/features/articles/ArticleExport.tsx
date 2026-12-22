@@ -27,8 +27,6 @@ export default function ArticleExport({
       setError("The download could not start. Please try again.");
     }
   }
-  const buttonClass =
-    "inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-teal-700 hover:text-teal-800 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50";
   return (
     <div
       role="group"
@@ -40,7 +38,7 @@ export default function ArticleExport({
         aria-label="Download HTML"
         disabled={disabled}
         onClick={() => download("html")}
-        className={buttonClass}
+        className="poster-button is-line is-small"
       >
         <Download aria-hidden className="h-4 w-4" /> HTML
       </button>
@@ -49,17 +47,17 @@ export default function ArticleExport({
         aria-label="Download Markdown"
         disabled={disabled}
         onClick={() => download("markdown")}
-        className={buttonClass}
+        className="poster-button is-line is-small"
       >
         <FileText aria-hidden className="h-4 w-4" /> Markdown
       </button>
       {disabled && (
-        <p role="status" className="w-full text-xs text-slate-600">
+        <p role="status" className="w-full">
           {disabledReason}
         </p>
       )}
       {error && (
-        <p role="alert" className="w-full text-xs text-rose-700">
+        <p role="alert" className="poster-error w-full">
           {error}
         </p>
       )}

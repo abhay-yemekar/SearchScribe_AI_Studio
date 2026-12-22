@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..db.base import utc_now
@@ -23,7 +23,9 @@ class ArticleRepository:
             select(Article).where(Article.id == article_id, Article.user_id == user_id)
         )
 
-    def list_for_user(self, user_id: int, *, limit: int, cursor: int | None) -> list[Article]:
+    def list_for_user(
+        self, user_id: int, *, limit: int, cursor: int | None, search: str = "",
+    ) -> list[Article]:
         """Newest-first cursor pagination (cursor = last seen article id)."""
         query = (
             select(Article)
@@ -33,6 +35,11 @@ class ArticleRepository:
         )
         if cursor is not None:
             query = query.where(Article.id < cursor)
+        # Every word must appear in the title or the topic; autoescape keeps % and _ literal.
+        # PostgreSQL text can't hold a NUL, so a search with one would be an error.
+        for word in search.replace("\0", " ").split():
+            query = query.where(or_(Article.title.icontains(word, autoescape=True),
+                                    Article.query.icontains(word, autoescape=True)))
         return list(self.db.scalars(query))
 
     def latest_version(self, article_id: int) -> ArticleVersion | None:

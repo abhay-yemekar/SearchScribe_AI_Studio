@@ -10,6 +10,7 @@ import DashboardPage from "./page";
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
+  list: vi.fn(),
   save: vi.fn(),
   remove: vi.fn(),
   restore: vi.fn(),
@@ -86,10 +87,7 @@ vi.mock("@/features/auth/useSession", () => ({
   }),
 }));
 vi.mock("@/lib/api/articles", () => ({
-  listArticles: async () => ({
-    items: [original, { ...original, id: 2, title: "Other article" }],
-    next_cursor: null,
-  }),
+  listArticles: (...args: unknown[]) => mocks.list(...args),
   getArticle: (...args: unknown[]) => mocks.getArticle(...args),
   listVersions: (...args: unknown[]) => mocks.versions(...args),
   fetchRewriteStyles: async () => ({ styles: [{ key: "genz", label: "Gen Z" }] }),
@@ -110,9 +108,9 @@ function createView(
   }),
 ) {
   // These tests exercise draft transitions, not initial API loading. Keep mocked
-  // snapshots ready so parallel suite load cannot delay the sidebar fixture.
-  if (!client.getQueryData(["articles"]))
-    client.setQueryData(["articles"], {
+  // snapshots ready so parallel suite load cannot delay the list of posts.
+  if (!client.getQueryData(["articles", ""]))
+    client.setQueryData(["articles", ""], {
       pages: [
         {
           items: [original, { ...original, id: 2, title: "Other article" }],
@@ -132,7 +130,7 @@ function createView(
 async function editArticle() {
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: /^original title/i }));
-  await user.click(await screen.findByRole("button", { name: "Edit article" }));
+  await user.click(await screen.findByRole("button", { name: "Edit post" }));
   return user;
 }
 
@@ -148,44 +146,18 @@ async function changeIntroduction(
   await screen.findByText("Unsaved changes");
 }
 
+// The open post is in the address, which jsdom keeps from one test to the next.
+beforeEach(() => window.history.replaceState(null, "", "/dashboard"));
+
 describe("workspace unsaved edits", () => {
-  it("keeps the topic and asks for clarification without replacing the selected article", async () => {
-    mocks.generate.mockRejectedValueOnce(
-      new ApiError(400, {
-        error: {
-          code: "TOPIC_CLARIFICATION_REQUIRED",
-          message: "Which location do you mean by ABC Trek?",
-          request_id: "fixture",
-        },
-      }),
-    );
-    createView();
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: /^original title/i }));
-    const topic = screen.getByRole("textbox", { name: "Topic / search query" });
-    await user.type(topic, "ABC Trek");
-    await user.click(screen.getByRole("button", { name: "Generate" }));
-    expect(
-      await screen.findByText("Which location do you mean by ABC Trek?"),
-    ).toBeVisible();
-    expect(topic).toHaveValue("ABC Trek");
-    expect(topic).toHaveFocus();
-    expect(screen.getByRole("button", { name: "Edit article" })).toBeVisible();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    mocks.generate.mockResolvedValueOnce({ ...original, id: 3 });
-    await user.type(topic, " in Nepal");
-    await user.click(screen.getByRole("button", { name: "Generate" }));
-    await waitFor(() =>
-      expect(screen.queryByText("One detail before we write")).not.toBeInTheDocument(),
-    );
-    expect(mocks.generate).toHaveBeenLastCalledWith(
-      "ABC Trek in Nepal", expect.stringMatching(/^[\w-]{36}$/),
-    );
-  });
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getArticle.mockImplementation(async (id: number) => ({ ...original, id }));
     mocks.versions.mockResolvedValue({ items: [] });
+    mocks.list.mockResolvedValue({
+      items: [original, { ...original, id: 2, title: "Other article" }],
+      next_cursor: null,
+    });
     mocks.remove.mockResolvedValue(undefined);
     mocks.save.mockResolvedValue({ ...original, current_version: 2 });
     Object.defineProperties(HTMLDialogElement.prototype, {
@@ -207,36 +179,190 @@ describe("workspace unsaved edits", () => {
   it("switches views without warning when the open editor is unchanged", async () => {
     createView();
     const user = await editArticle();
-    await user.click(screen.getByRole("tab", { name: "SEO Metadata" }));
+    await user.click(screen.getByRole("tab", { name: "SEO" }));
     await screen.findByRole("button", { name: "Edit SEO" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "Article" }));
-    await screen.findByRole("button", { name: "Edit article" });
+    await user.click(screen.getByRole("tab", { name: "Post" }));
+    await screen.findByRole("button", { name: "Edit post" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("keeps blocked generation from spending a call and retains the changed draft", async () => {
-    createView();
-    const user = await editArticle();
-    await changeIntroduction(user, " unsaved");
-    expect(screen.getByText("Unsaved changes")).toBeVisible();
-    await user.click(screen.getByLabelText("Topic / search query"));
-    await user.paste("New topic");
-    await user.click(screen.getByRole("button", { name: "Generate" }));
-    await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
-    expect(mocks.generate).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Keep editing" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(screen.getByLabelText("Introduction")).toHaveValue(
-      "Original introduction unsaved",
+  it("keeps the topic and asks for a missing detail", async () => {
+    mocks.generate.mockRejectedValueOnce(
+      new ApiError(400, {
+        error: {
+          code: "TOPIC_CLARIFICATION_REQUIRED",
+          message: "Which location do you mean by ABC Trek?",
+          request_id: "fixture",
+        },
+      }),
     );
+    createView();
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Topic"), "ABC Trek");
+    await user.click(screen.getByRole("button", { name: "Quick draft" }));
+    expect(
+      await screen.findByText(/Which location do you mean by ABC Trek\?/),
+    ).toBeVisible();
+    const topic = screen.getByLabelText("Topic");
+    expect(topic).toHaveValue("ABC Trek");
+    await waitFor(() => expect(topic).toHaveFocus());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    mocks.generate.mockResolvedValueOnce({ ...original, id: 3 });
+    await user.type(topic, " in Nepal");
+    await user.click(screen.getByRole("button", { name: "Quick draft" }));
+    expect(await screen.findByRole("button", { name: "Edit post" })).toBeVisible();
+    expect(mocks.generate).toHaveBeenLastCalledWith(
+      "ABC Trek in Nepal",
+      expect.stringMatching(/^[\w-]{36}$/),
+    );
+  });
+
+  it.each(["New post", "All posts"])(
+    "asks before %s leaves a changed draft, and keeps it",
+    async (name) => {
+      createView();
+      const user = await editArticle();
+      await changeIntroduction(user, " unsaved");
+      await user.click(screen.getByRole("button", { name }));
+      await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+      await user.click(screen.getByRole("button", { name: "Keep editing" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(screen.getByLabelText("Introduction")).toHaveValue(
+        "Original introduction unsaved",
+      );
+    },
+  );
+
+  it("says a post is being written when the request was started on another page", async () => {
+    const { client } = createView();
+    await screen.findByLabelText("Topic");
+    act(() => {
+      void client
+        .getMutationCache()
+        .build(client, {
+          mutationKey: ["workspace-action", 1, "generate"],
+          mutationFn: () => new Promise(() => {}),
+        })
+        .execute(undefined);
+    });
+    expect(
+      await screen.findByRole("heading", { name: "Writing your post" }),
+    ).toBeVisible();
+  });
+
+  it("keeps the posts on screen when more of them can't be loaded", async () => {
+    const { client } = createView();
+    const user = userEvent.setup();
+    mocks.list.mockRejectedValue(new Error("The server is busy."));
+    act(() => {
+      client.setQueryData(["articles", ""], {
+        pages: [{ items: [original], next_cursor: "1" }],
+        pageParams: [null],
+      });
+    });
+    await user.click(await screen.findByRole("button", { name: "Show more" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The server is busy.");
+    expect(mocks.list).toHaveBeenLastCalledWith(20, "1", "");
+    expect(screen.getByRole("button", { name: /^original title/i })).toBeVisible();
+  });
+
+  it("searches the posts and says when nothing matches", async () => {
+    createView();
+    const user = userEvent.setup();
+    mocks.list.mockResolvedValue({ items: [], next_cursor: null });
+    await user.type(await screen.findByLabelText("Search your posts"), " tea ");
+    expect(await screen.findByText("No posts match “tea”.")).toBeVisible();
+    expect(mocks.list).toHaveBeenLastCalledWith(20, null, "tea");
+    await user.clear(screen.getByLabelText("Search your posts"));
+    expect(await screen.findByRole("button", { name: /^original title/i })).toBeVisible();
+  });
+
+  describe("with the details beside the post", () => {
+    beforeEach(() => {
+      vi.stubGlobal("matchMedia", () => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("changes the panel without touching unsaved text, and locks other edits", async () => {
+      createView();
+      const user = await editArticle();
+      await changeIntroduction(user, " unsaved");
+      await user.click(screen.getByRole("tab", { name: "SEO" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Introduction")).toHaveValue(
+        "Original introduction unsaved",
+      );
+      expect(screen.getByRole("button", { name: "Edit SEO" })).toBeDisabled();
+      expect(screen.getByText("Save or discard your post changes first.")).toBeVisible();
+    });
+
+    it("returns to unsaved text without asking when the screen gets narrow", async () => {
+      let matches = true;
+      const listeners = new Set<() => void>();
+      vi.stubGlobal("matchMedia", () => ({
+        get matches() {
+          return matches;
+        },
+        addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+        removeEventListener: (_: string, listener: () => void) =>
+          listeners.delete(listener),
+      }));
+      createView();
+      const user = await editArticle();
+      await changeIntroduction(user, " unsaved");
+      await user.click(screen.getByRole("tab", { name: "SEO" }));
+      matches = false;
+      act(() => listeners.forEach((listener) => listener()));
+      expect(screen.queryByLabelText("Introduction")).not.toBeInTheDocument();
+      await user.click(screen.getByRole("tab", { name: "Post" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Introduction")).toHaveValue(
+        "Original introduction unsaved",
+      );
+    });
+
+    it("closes an unchanged editor when another part is edited", async () => {
+      createView();
+      const user = await editArticle();
+      await user.click(screen.getByRole("tab", { name: "SEO" }));
+      await user.click(screen.getByRole("button", { name: "Edit SEO" }));
+      expect(await screen.findByLabelText(/SEO Title/)).toBeVisible();
+      expect(screen.queryByLabelText("Introduction")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Edit post" })).toBeEnabled();
+    });
+
+    it("asks before the panel replaces unsaved SEO", async () => {
+      createView();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /^original title/i }));
+      await user.click(await screen.findByRole("tab", { name: "SEO" }));
+      await user.click(screen.getByRole("button", { name: "Edit SEO" }));
+      await user.type(screen.getByLabelText(/SEO Title/), " changed");
+      expect(screen.getByRole("button", { name: "Edit post" })).toBeDisabled();
+      await user.click(screen.getByRole("tab", { name: "Versions" }));
+      const dialog = await screen.findByRole("dialog", {
+        name: "Discard unsaved changes?",
+      });
+      expect(dialog).toBeVisible();
+      await user.click(screen.getByRole("button", { name: "Discard changes" }));
+      expect(screen.getByRole("tab", { name: "Versions" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+    });
   });
 
   it("navigates away from a changed draft only after explicit discard", async () => {
     createView();
     const user = await editArticle();
     await changeIntroduction(user, " unsaved");
-    await user.click(screen.getByRole("link", { name: "Website" }));
+    await user.click(screen.getByRole("link", { name: "SearchScribe home" }));
     await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
     expect(mocks.push).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Discard changes" }));
@@ -272,12 +398,12 @@ describe("workspace unsaved edits", () => {
     expect(screen.getByText("Unsaved changes")).toBeVisible();
   });
 
-  it("retains drafts across route remounts and does not warn when deleting an unrelated article", async () => {
+  it("retains drafts across route remounts and sends a waiting delete", async () => {
     const view = createView();
-    const user = await editArticle();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Delete Other article" }));
+    await editArticle();
     await changeIntroduction(user, " keep me");
-    await user.click(screen.getByRole("button", { name: "Delete Other article" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(mocks.remove).not.toHaveBeenCalled();
     view.unmount();
     // Leaving the workspace sends a delete that is still waiting for Undo.
@@ -287,7 +413,7 @@ describe("workspace unsaved edits", () => {
       "Original introduction keep me",
     );
     expect(screen.getByText("Unsaved changes")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "New article" }));
+    await user.click(screen.getByRole("button", { name: "New post" }));
     expect(screen.getByRole("dialog")).toBeVisible();
   });
 
@@ -304,8 +430,8 @@ describe("workspace unsaved edits", () => {
     await user.click(screen.getByRole("button", { name: "Save version" }));
     expect(await screen.findByText("Saving changes…")).toBeVisible();
     expect(screen.getByLabelText("Introduction")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "New article" })).toBeDisabled();
-    await user.click(screen.getByRole("link", { name: "Website" }));
+    expect(screen.getByRole("button", { name: "New post" })).toBeDisabled();
+    await user.click(screen.getByRole("link", { name: "SearchScribe home" }));
     expect(mocks.push).not.toHaveBeenCalled();
     const unload = new Event("beforeunload", { cancelable: true });
     fireEvent(window, unload);
@@ -347,7 +473,7 @@ describe("workspace unsaved edits", () => {
         },
       }),
     );
-    expect(await screen.findByRole("button", { name: "Edit article" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Edit post" })).toBeEnabled();
     expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
     expect(view.client.getQueryData(["workspace-draft", 1])).toEqual(
       expect.objectContaining({ draft: null }),
@@ -446,15 +572,14 @@ describe("workspace unsaved edits", () => {
       const user = setup();
       createView();
       await user.click(await screen.findByRole("button", { name: /^original title/i }));
-      expect(await screen.findByRole("button", { name: "Edit article" })).toBeVisible();
+      expect(await screen.findByRole("button", { name: "Edit post" })).toBeVisible();
 
+      await user.click(screen.getByText("Export and more"));
       await user.click(screen.getByRole("button", { name: "Delete Original title" }));
-      expect(
-        screen.queryByRole("button", { name: "Edit article" }),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Edit post" })).not.toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Undo" }));
 
-      expect(await screen.findByRole("button", { name: "Edit article" })).toBeVisible();
+      expect(await screen.findByRole("button", { name: "Edit post" })).toBeVisible();
       expect(mocks.remove).not.toHaveBeenCalled();
     });
 
@@ -502,5 +627,22 @@ describe("workspace unsaved edits", () => {
     await act(async () => complete({ ...original, current_version: 2 }));
     expect(view.client.getQueryData(["workspace-draft", 1])).toBeUndefined();
     expect(view.client.getQueryData(["article", 1])).toBeUndefined();
+  });
+
+  it("keeps the open post in the address, and opens the post an address names", async () => {
+    const { unmount } = createView();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^other article/i }));
+    await waitFor(() => expect(window.location.search).toBe("?article=2"));
+    await user.click(screen.getByRole("button", { name: "New post" }));
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(screen.getByLabelText("Topic")).toHaveFocus();
+    unmount();
+
+    window.history.replaceState(null, "", "/dashboard?article=1");
+    createView();
+    expect(
+      await screen.findByRole("heading", { name: "Original title", level: 1 }),
+    ).toHaveFocus();
   });
 });

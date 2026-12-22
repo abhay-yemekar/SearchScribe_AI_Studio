@@ -33,7 +33,7 @@ function open(topic?: string) {
       <StoryFlow userId={7} />
     </QueryClientProvider>
   );
-  return { user: userEvent.setup(), view, ...render(view()) };
+  return { user: userEvent.setup(), client, view, ...render(view()) };
 }
 const answer = () => screen.getByLabelText("Your answer");
 const soFar = () => within(screen.getByRole("region", { name: "Your story so far" }));
@@ -139,6 +139,42 @@ describe("Your story", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Unable to generate");
     expect(soFar().getByText("Long queue")).toBeVisible();
     expect(screen.getByRole("button", { name: "Write my post" })).toBeEnabled();
+  });
+
+  it("doesn't move someone who left while the post was being written", async () => {
+    let finish!: (article: { id: number }) => void;
+    mocks.generate.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const { user, unmount } = open("Munnar");
+    await user.type(await screen.findByLabelText("Your answer"), "Long queue");
+    for (const name of ["Next question", "Skip", "Skip"])
+      await user.click(screen.getByRole("button", { name }));
+    await user.click(screen.getByRole("button", { name: "Write my post" }));
+    expect(
+      await screen.findByRole("heading", { name: "Writing your post" }),
+    ).toBeVisible();
+    unmount();
+    await act(async () => finish({ id: 42 }));
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it("tells the workspace when the post fails after someone left", async () => {
+    let fail!: (error: Error) => void;
+    mocks.generate.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    const { user, unmount, client } = open("Munnar");
+    await user.type(await screen.findByLabelText("Your answer"), "Long queue");
+    for (const name of ["Next question", "Skip", "Skip"])
+      await user.click(screen.getByRole("button", { name }));
+    await user.click(screen.getByRole("button", { name: "Write my post" }));
+    expect(
+      await screen.findByRole("heading", { name: "Writing your post" }),
+    ).toBeVisible();
+    client.setQueryData(["workspace-draft", 7], { selectedId: 3, actionError: null });
+    unmount();
+    await act(async () => fail(new Error("The writer stopped.")));
+    expect(client.getQueryData(["workspace-draft", 7])).toEqual({
+      selectedId: 3,
+      actionError: expect.stringContaining("The writer stopped."),
+    });
   });
 
   it("offers another try when the questions don't load", async () => {
