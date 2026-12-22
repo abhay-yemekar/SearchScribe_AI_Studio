@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from ..ai.renderer import render_article_html
 from ..ai.sanitizer import sanitize_document
 from ..ai.schemas import SeoResult, SeoReviewStatus
+from ..ai.story import article_blocks
 from ..core.exceptions import BadRequestError, ConflictError, NotFoundError
 from ..db.models import Article, User
 from ..repositories.article_repo import ArticleRepository
@@ -259,7 +260,9 @@ class ArticleService:
         edited = ArticleDocument(**payload.content.model_dump(), photos=[
             photo for photo in current_content.photos
             if photo.section_id is None or photo.section_id in section_ids
-        ])
+        ], story=current_content.story and current_content.story.present_in(
+            article_blocks(payload.content)
+        ))
         content_changed = edited.model_dump() != current_content.model_dump()
         # SeoInput ignores client quality fields. Only real editor changes alter
         # status; article edits make retained metadata stale until reviewed.

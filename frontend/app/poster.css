@@ -1,0 +1,385 @@
+/*
+  Poster: the product's visual system (flat color blocks, heavy condensed type).
+  Login and account recovery use it first; the other pages move over next.
+  Pages opt in with .poster, so pages that haven't moved keep their look.
+*/
+:root {
+  --poster-red: #d63312;
+  --poster-red-deep: #b3270b;
+  --poster-sky: #b9e1ff;
+  --poster-yellow: #ffc727;
+  --poster-pink: #ffc9dc;
+  --poster-navy: #17205c;
+  --poster-mist: #eef1fb;
+}
+.poster {
+  min-height: 100vh;
+  background: #fff;
+  color: var(--poster-navy);
+  font-family: var(--font-poster), "Arial Narrow", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.poster ::selection {
+  background: var(--poster-yellow);
+  color: var(--poster-navy);
+}
+.poster-title {
+  font-size: clamp(52px, 6.4vw, 96px);
+  font-weight: 800;
+  font-stretch: 78%;
+  letter-spacing: -0.015em;
+  line-height: 0.92;
+  text-wrap: balance;
+}
+.poster-link {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.poster-link:hover {
+  text-decoration-color: var(--poster-red);
+}
+
+/* Buttons */
+.poster-button {
+  display: inline-flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 24px;
+  background: var(--poster-navy);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+}
+.poster-button:hover:not(:disabled) {
+  background: #0d1440;
+}
+.poster-button.is-red {
+  background: var(--poster-red);
+}
+.poster-button.is-red:hover:not(:disabled) {
+  background: var(--poster-red-deep);
+}
+.poster-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Form fields */
+.poster-label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+.poster-input {
+  width: 100%;
+  height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 4px solid var(--poster-navy);
+  border-radius: 0;
+  background: var(--poster-mist);
+  color: var(--poster-navy);
+  font-size: 17px;
+}
+.poster-input::placeholder {
+  color: #5b648f;
+}
+.poster-input:focus {
+  border-color: var(--poster-red);
+  background: #fff4cf;
+  outline: none;
+}
+.poster-input[aria-invalid="true"] {
+  border-color: var(--poster-red-deep);
+}
+.poster-password {
+  position: relative;
+}
+.poster-password .poster-input {
+  padding-right: 56px;
+}
+.poster-password button {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+}
+.poster-password button:hover {
+  background: var(--poster-sky);
+}
+.poster-password button:focus-visible {
+  outline-offset: -2px;
+}
+/* Edge draws its own eye button; ours works in every browser. */
+.poster-password input::-ms-reveal {
+  display: none;
+}
+.poster-hint {
+  margin-top: 6px;
+  font-size: 15px;
+}
+.poster-error {
+  margin-top: 6px;
+  color: var(--poster-red-deep);
+  font-weight: 600;
+}
+.poster-note {
+  padding: 14px 16px;
+  background: var(--poster-sky);
+}
+.poster-note.is-problem {
+  background: var(--poster-pink);
+}
+
+/* Login, sign up and account recovery */
+.auth-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.auth-art {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100vh;
+  background: var(--poster-sky);
+}
+.auth-column {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  padding: 28px clamp(24px, 6vw, 92px) 48px;
+}
+.auth-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  width: 100%;
+  max-width: 400px;
+}
+/* 400px is also the widest button Google allows. */
+.auth-panel {
+  width: 100%;
+  max-width: 400px;
+  margin-block: auto;
+  padding-top: 32px;
+}
+.auth-panel .poster-title {
+  margin-bottom: 24px;
+  font-size: clamp(50px, 5.4vw, 78px);
+}
+.auth-panel form {
+  display: grid;
+  gap: 16px;
+}
+@media (max-width: 899px) {
+  .auth-shell {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+  .auth-art {
+    position: static;
+    height: 132px;
+  }
+  .auth-column {
+    min-height: 0;
+    padding: 20px 20px 48px;
+  }
+  .auth-header,
+  .auth-panel {
+    max-width: 560px;
+    margin-inline: auto;
+  }
+  .auth-panel {
+    padding-top: 28px;
+  }
+}
+/* Short laptop windows: keep the whole form on screen without clipping it. */
+@media (min-width: 900px) and (max-height: 760px) {
+  .auth-column {
+    padding-block: 14px;
+  }
+  .auth-panel {
+    padding-top: 6px;
+  }
+  .auth-panel .poster-title {
+    margin-bottom: 10px;
+    font-size: 46px;
+  }
+  .auth-panel form {
+    gap: 8px;
+  }
+  .auth-panel .poster-label {
+    margin-bottom: 2px;
+  }
+  .auth-panel .poster-input {
+    height: 44px;
+  }
+  .auth-panel .poster-password button {
+    top: 1px;
+    height: 40px;
+  }
+  .auth-panel .poster-button {
+    min-height: 44px;
+  }
+  .auth-panel .poster-hint {
+    margin-top: 2px;
+    font-size: 14px;
+  }
+}
+
+/* Your story: questions on one side, what the writer has told us on the other */
+.poster-button.is-line {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--poster-navy);
+  color: var(--poster-navy);
+}
+.poster-button.is-line:hover:not(:disabled) {
+  background: #fff;
+}
+/* Also used in the workspace, to mark the writer's own sentences. */
+.own-line {
+  background: var(--poster-sky);
+  color: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.story {
+  display: flex;
+  flex-direction: column;
+}
+.story-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px clamp(20px, 4vw, 40px);
+}
+.story-panels {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+.story-ask {
+  padding: clamp(28px, 5vw, 72px);
+  background: var(--poster-yellow);
+}
+.story-ask > * {
+  max-width: 640px;
+}
+.story-ask .poster-title {
+  margin-block: 14px 16px;
+  font-size: clamp(42px, 5vw, 76px);
+}
+/* A question can be long; the answer and the buttons should still fit on a laptop. */
+.story-ask form .poster-title {
+  font-size: clamp(36px, 3.6vw, 56px);
+}
+.story-lead {
+  max-width: 44ch;
+  margin-bottom: 24px;
+  font-size: 19px;
+}
+.story-ask .poster-input,
+.story-answer {
+  background: #fff;
+}
+.story-answer {
+  display: block;
+  width: 100%;
+  padding: 16px;
+  border: 0;
+  border-bottom: 4px solid var(--poster-navy);
+  font-size: 19px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.story-answer::placeholder {
+  color: #5b648f;
+}
+.story-answer:focus {
+  border-color: var(--poster-red);
+  outline: none;
+}
+.story-actions,
+.story-speech {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 16px;
+}
+.story-speech select {
+  height: 52px;
+  padding: 0 12px;
+  background: #fff;
+  font-weight: 600;
+}
+.story-languages {
+  display: flex;
+  flex-wrap: wrap;
+}
+.story-languages label {
+  position: relative;
+  padding: 11px 18px;
+  background: #fff;
+  cursor: pointer;
+  font-weight: 700;
+}
+.story-languages input {
+  position: absolute;
+  inset: 0;
+  appearance: none;
+  cursor: pointer;
+}
+.story-languages label:has(:checked) {
+  background: var(--poster-navy);
+  color: #fff;
+}
+.story-languages label:has(:focus-visible) {
+  outline: 3px solid var(--poster-red);
+  outline-offset: 2px;
+}
+.story-so-far {
+  padding: clamp(28px, 4vw, 56px);
+}
+.story-so-far h2 {
+  margin-bottom: 20px;
+  font-size: clamp(30px, 3vw, 46px);
+  font-stretch: 80%;
+  font-weight: 800;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.story-told {
+  margin-bottom: 20px;
+}
+.story-told .own-line {
+  margin-top: 6px;
+  padding: 12px 14px;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.story-count {
+  margin-top: 28px;
+  padding: 18px 20px;
+  background: var(--poster-navy);
+  color: #fff;
+  font-size: 18px;
+}
+@media (max-width: 899px) {
+  .story-panels {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

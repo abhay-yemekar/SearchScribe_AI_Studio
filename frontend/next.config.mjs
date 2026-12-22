@@ -13,6 +13,9 @@ const nextConfig = {
   output: process.env.VERCEL ? undefined : "standalone",
   // Playwright opens 127.0.0.1 while Next's dev server starts on localhost.
   allowedDevOrigins: ["127.0.0.1"],
+  // The /api rewrite gives up after 30 s by default, while a draft may take the API's
+  // AI_OPERATION_TIMEOUT_SECONDS (100, at most 180) and carries on unseen. Vercel has its own limit.
+  experimental: { proxyTimeout: 190_000 },
   async headers() {
     // Later entries win for the same header, so the recovery pages keep no-referrer.
     return [

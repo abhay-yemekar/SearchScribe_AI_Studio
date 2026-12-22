@@ -98,7 +98,7 @@ describe("forgot password", () => {
     await user.type(screen.getByLabelText("Email"), "writer@example.com");
     await user.click(screen.getByRole("button", { name: "Request reset email" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Email delivery is unavailable",
+      "Account emails are unavailable",
     );
     await user.click(screen.getByRole("button", { name: "Request reset email" }));
     expect(await screen.findByRole("status")).toHaveTextContent("If this email");

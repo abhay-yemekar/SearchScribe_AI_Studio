@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch, refreshOnce, UnauthorizedError } from "./client";
-import { ApiError } from "./errors";
+import { ApiError, isUnreachable } from "./errors";
 import { clearAccessToken, setAccessToken } from "@/lib/auth/token-store";
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -114,6 +114,8 @@ describe("apiFetch", () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error.code).toBe("HTTP_502");
+    expect(error.message).toBe("SearchScribe isn't responding. Try again in a few minutes.");
+    expect(isUnreachable(error)).toBe(true);
   });
 
   it("silently refreshes once on 401 and retries the request", async () => {

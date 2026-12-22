@@ -7,6 +7,7 @@ import type { ArticleContent } from "@/lib/api/schemas";
 import DiscardChangesDialog from "./DiscardChangesDialog";
 import { useEditorDraft, type EditorDraft } from "./useEditorDraft";
 import PhotoFigure from "./PhotoFigure";
+import OwnText from "./OwnText";
 import { linesCodec, paragraphsCodec, RawTextarea } from "./RawTextField";
 
 const field =
@@ -62,6 +63,7 @@ export default function ArticleEditor({
   });
 
   if (!editing) {
+    const own = content.story?.lines ?? [];
     return (
       <div className="mx-auto max-w-3xl space-y-7 font-serif text-base leading-8 text-slate-700">
         <div className="flex items-center justify-between border-b border-stone-200 pb-4 font-sans">
@@ -77,12 +79,21 @@ export default function ArticleEditor({
             Edit article
           </button>
         </div>
+        {own.length ? (
+          <p className="font-sans text-sm leading-6">
+            <mark className="own-line px-1 font-semibold">Your experience</mark>{" "}
+            {own.length === 1 ? "1 line" : `${own.length} lines`} in this post came from
+            your own story.
+          </p>
+        ) : null}
         {(content.photos ?? [])
           .filter((photo) => photo.section_id === null)
           .map((photo) => (
             <PhotoFigure key={photo.id} photo={photo} alt={photo.alt} />
           ))}
-        <p>{content.introduction}</p>
+        <p>
+          <OwnText text={content.introduction} lines={own} />
+        </p>
         {content.sections.map((section) => (
           <section key={section.id} className="space-y-3">
             <h2 className="pt-2 font-serif text-2xl font-semibold leading-tight text-slate-900">
@@ -94,12 +105,16 @@ export default function ArticleEditor({
                 <PhotoFigure key={photo.id} photo={photo} alt={photo.alt} />
               ))}
             {section.paragraphs.map((paragraph, index) => (
-              <p key={index}>{paragraph}</p>
+              <p key={index}>
+                <OwnText text={paragraph} lines={own} />
+              </p>
             ))}
             {section.bullets.length ? (
               <ul className="list-disc space-y-1 pl-5">
                 {section.bullets.map((bullet, index) => (
-                  <li key={index}>{bullet}</li>
+                  <li key={index}>
+                    <OwnText text={bullet} lines={own} />
+                  </li>
                 ))}
               </ul>
             ) : null}

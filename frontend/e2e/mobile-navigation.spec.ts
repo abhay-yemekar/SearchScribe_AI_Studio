@@ -5,7 +5,7 @@ test("article navigation works on a narrow viewport", async ({ page }) => {
   await page.goto("/login?mode=signup");
   await page.getByLabel("Name").fill("Mobile Tester");
   await page.getByLabel("Email").fill(`mobile-${Date.now()}@test.dev`);
-  await page.getByLabel("Password").fill("e2e-password-1");
+  await page.getByLabel("Password", { exact: true }).fill("e2e-password-1");
   await page.getByRole("button", { name: /^Sign up$/ }).click();
 
   const menu = page.getByRole("button", { name: "Open article navigation" });

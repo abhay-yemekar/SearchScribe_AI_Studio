@@ -27,7 +27,7 @@ test("website and workspace navigation preserves the signed-in session", async (
   await page.getByRole("link", { name: "Start writing", exact: true }).first().click();
   await page.getByLabel("Name").fill("Navigation Tester");
   await page.getByLabel("Email").fill(`navigation-${Date.now()}@test.dev`);
-  await page.getByLabel("Password").fill("e2e-password-1");
+  await page.getByLabel("Password", { exact: true }).fill("e2e-password-1");
   await page.getByRole("button", { name: /^Sign up$/ }).click();
   await expect(page.getByText("Hi, Navigation Tester")).toBeVisible({ timeout: 15_000 });
 

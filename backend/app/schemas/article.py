@@ -10,11 +10,16 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from ..ai.schemas import GeneratedArticle, SeoReviewStatus
 from ..core.config import settings
 from .media import ArticleDocument
+from .story import MAX_STORY_ANSWERS, PostLanguage, StoryAnswer
 from .timestamps import UtcDateTime
 
 
 class GenerateArticleRequest(BaseModel):
     query: str = Field(min_length=3, max_length=settings.max_query_length)
+    # The writer's own experience. Empty means a draft from research alone.
+    story: list[StoryAnswer] = Field(default_factory=list, max_length=MAX_STORY_ANSWERS)
+    # Answers may be in another language than the post, so a story draft asks for one.
+    language: PostLanguage | None = None
 
     @field_validator("query", mode="before")
     @classmethod

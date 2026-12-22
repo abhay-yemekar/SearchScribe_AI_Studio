@@ -50,7 +50,7 @@ test("login can explain explicitly disabled Google sign-in without a fake button
   );
   await waitFor(() =>
     expect(getByRole("status")).toHaveTextContent(
-      "Google sign-in is unavailable on this instance. Continue with email and password.",
+      "Google login isn't available here. Use your email and password.",
     ),
   );
   expect(queryByRole("button")).not.toBeInTheDocument();
@@ -62,7 +62,7 @@ test("Google outage leaves password route available with clear feedback", async 
   const onError = vi.fn();
   render(<GoogleSignIn onCredential={vi.fn()} onError={onError} />);
   await waitFor(() =>
-    expect(onError).toHaveBeenCalledWith(expect.stringContaining("Password login")),
+    expect(onError).toHaveBeenCalledWith(expect.stringContaining("your email and password")),
   );
 });
 

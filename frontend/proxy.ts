@@ -33,6 +33,7 @@ export const config = {
   matcher: [
     "/api/:path*",
     "/dashboard/:path*",
+    "/write/:path*",
     "/account/:path*",
     "/login/:path*",
     "/forgot-password/:path*",

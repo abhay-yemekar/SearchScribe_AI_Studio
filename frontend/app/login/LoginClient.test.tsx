@@ -31,15 +31,15 @@ describe("login during slow session restoration", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Checking your session");
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "reader@example.com" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct-horse-1" } });
-    expect(screen.getByRole("button", { name: "Login" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Log in" })).toBeDisabled();
     expect(screen.queryByText("Google identity control")).not.toBeInTheDocument();
     expect(mocks.login).not.toHaveBeenCalled();
     mocks.session = { token: null, bootstrapping: false };
     view.rerender(<LoginClient initialMode="login" />);
     expect(screen.getByLabelText("Email")).toHaveValue("reader@example.com");
-    expect(screen.getByRole("button", { name: "Login" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled();
     expect(screen.getByText("Google identity control")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Login" }));
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }));
     await waitFor(() => expect(mocks.login).toHaveBeenCalledOnce());
     expect(mocks.push).toHaveBeenCalledWith("/dashboard");
   });

@@ -20,7 +20,7 @@ export default function LoginClient({
 
   if (!bootstrapping && token) {
     return (
-      <div className="login-shell flex min-h-screen items-center justify-center gap-3 bg-[#f4f5f1] text-slate-500">
+      <div className="poster flex items-center justify-center gap-3 text-lg font-bold">
         <Spinner className="h-6 w-6" /> Opening your workspace…
       </div>
     );

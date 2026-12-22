@@ -9,11 +9,7 @@ import { z } from "zod";
 import { resetPassword } from "@/lib/api/auth";
 import { isApiError } from "@/lib/api/errors";
 import { Spinner } from "@/components/shared/States";
-import RecoveryShell, {
-  recoveryButtonClass,
-  recoveryInputClass,
-  recoveryLinkClass,
-} from "./RecoveryShell";
+import RecoveryShell from "./RecoveryShell";
 import { resetPasswordSchema } from "./password-schema";
 import { recoveryError } from "./recovery-errors";
 import { isRecoveryToken, useFragmentToken } from "./useFragmentToken";
@@ -119,10 +115,10 @@ export default function ResetPasswordForm() {
     >
       {done ? (
         <div role="status">
-          <p className="text-sm leading-relaxed">
+          <p className="leading-relaxed">
             Your password has been reset. Sign in again with your new password.
           </p>
-          <Link href="/login" className={`mt-5 block text-sm ${recoveryLinkClass}`}>
+          <Link href="/login" className="mt-5 block poster-link">
             Go to login
           </Link>
         </div>
@@ -130,14 +126,14 @@ export default function ResetPasswordForm() {
         <p role="status">Opening reset link…</p>
       ) : link.status === "invalid" ? (
         <div>
-          <p role="alert" className="text-sm leading-relaxed">
+          <p role="alert" className="leading-relaxed">
             This reset link is invalid, expired, or already used. Request a new link to
             continue.
           </p>
           <Link
             ref={invalidLinkAction}
             href="/forgot-password"
-            className={`mt-5 block text-sm ${recoveryLinkClass}`}
+            className="mt-5 block poster-link"
           >
             Request a new reset link
           </Link>
@@ -146,14 +142,11 @@ export default function ResetPasswordForm() {
         <>
           {link.status === "missing" && (
             <div>
-              <p role="status" className="text-sm leading-relaxed">
+              <p role="status" className="leading-relaxed">
                 Open the reset link from your security email. If your email contains a
                 code instead, use the option below.
               </p>
-              <Link
-                href="/forgot-password"
-                className={`mt-5 block text-sm ${recoveryLinkClass}`}
-              >
+              <Link href="/forgot-password" className="mt-5 block poster-link">
                 Request a new reset link
               </Link>
               <button
@@ -161,7 +154,7 @@ export default function ResetPasswordForm() {
                 aria-expanded={legacyOpen}
                 aria-controls="legacy-reset-form"
                 onClick={() => setLegacyOpen(!legacyOpen)}
-                className={`mt-5 text-sm ${recoveryLinkClass}`}
+                className="mt-5 poster-link"
               >
                 Have a code from an older email?
               </button>
@@ -172,15 +165,10 @@ export default function ResetPasswordForm() {
             hidden={link.status === "missing" && !legacyOpen}
             className={link.status === "missing" ? "mt-5" : undefined}
           >
-            <form
-              method="post"
-              onSubmit={form.handleSubmit(submit)}
-              className="space-y-4"
-              noValidate
-            >
+            <form method="post" onSubmit={form.handleSubmit(submit)} noValidate>
               {link.status === "missing" && (
                 <div>
-                  <label htmlFor="reset-code" className="mb-1 block text-sm">
+                  <label htmlFor="reset-code" className="poster-label">
                     Reset code
                   </label>
                   <input
@@ -189,60 +177,52 @@ export default function ResetPasswordForm() {
                     autoComplete="off"
                     autoCapitalize="none"
                     spellCheck={false}
-                    className={recoveryInputClass}
+                    className="poster-input"
                     aria-invalid={!!form.formState.errors.code}
                     aria-describedby={`reset-code-help${form.formState.errors.code ? " reset-code-error" : ""}`}
                     {...form.register("code")}
                   />
-                  <p id="reset-code-help" className="mt-2 text-xs text-slate-600">
+                  <p id="reset-code-help" className="poster-hint">
                     Paste the full code from your older password reset email.
                   </p>
                   {form.formState.errors.code && (
-                    <p
-                      id="reset-code-error"
-                      role="alert"
-                      className="mt-1 text-sm text-rose-700"
-                    >
+                    <p id="reset-code-error" role="alert" className="poster-error">
                       {form.formState.errors.code.message}
                     </p>
                   )}
                 </div>
               )}
               <div>
-                <label htmlFor="new-password" className="mb-1 block text-sm">
+                <label htmlFor="new-password" className="poster-label">
                   New password
                 </label>
                 <input
                   id="new-password"
                   type="password"
                   autoComplete="new-password"
-                  className={recoveryInputClass}
+                  className="poster-input"
                   aria-invalid={!!form.formState.errors.password}
                   aria-describedby={`password-help${form.formState.errors.password ? " new-password-error" : ""}`}
                   {...form.register("password")}
                 />
-                <p id="password-help" className="mt-2 text-xs text-slate-600">
+                <p id="password-help" className="poster-hint">
                   Use 8–128 characters, including a letter and a digit.
                 </p>
                 {form.formState.errors.password && (
-                  <p
-                    id="new-password-error"
-                    role="alert"
-                    className="mt-1 text-sm text-rose-700"
-                  >
+                  <p id="new-password-error" role="alert" className="poster-error">
                     {form.formState.errors.password.message}
                   </p>
                 )}
               </div>
               <div>
-                <label htmlFor="confirm-password" className="mb-1 block text-sm">
+                <label htmlFor="confirm-password" className="poster-label">
                   Repeat new password
                 </label>
                 <input
                   id="confirm-password"
                   type="password"
                   autoComplete="new-password"
-                  className={recoveryInputClass}
+                  className="poster-input"
                   aria-invalid={!!form.formState.errors.confirmPassword}
                   aria-describedby={
                     form.formState.errors.confirmPassword
@@ -252,21 +232,17 @@ export default function ResetPasswordForm() {
                   {...form.register("confirmPassword")}
                 />
                 {form.formState.errors.confirmPassword && (
-                  <p
-                    id="confirm-password-error"
-                    role="alert"
-                    className="mt-1 text-sm text-rose-700"
-                  >
+                  <p id="confirm-password-error" role="alert" className="poster-error">
                     {form.formState.errors.confirmPassword.message}
                   </p>
                 )}
               </div>
               {error && (
-                <p role="alert" className="text-sm text-rose-700">
+                <p role="alert" className="poster-error">
                   {error}
                 </p>
               )}
-              <button type="submit" disabled={busy} className={recoveryButtonClass}>
+              <button type="submit" disabled={busy} className="poster-button w-full">
                 {busy && (
                   <span aria-hidden="true">
                     <Spinner />
@@ -275,10 +251,7 @@ export default function ResetPasswordForm() {
                 {busy ? "Resetting password…" : "Reset password"}
               </button>
               {link.status === "ready" && (
-                <Link
-                  href="/forgot-password"
-                  className={`block text-sm ${recoveryLinkClass}`}
-                >
+                <Link href="/forgot-password" className="block poster-link">
                   Request a new reset link
                 </Link>
               )}

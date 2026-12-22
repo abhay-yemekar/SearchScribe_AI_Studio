@@ -34,7 +34,7 @@ async function parseError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, {
     error: {
       code: `HTTP_${response.status}`,
-      message: `Request failed (${response.status}).`,
+      message: "SearchScribe isn't responding. Try again in a few minutes.",
       request_id: "-",
     },
   });

@@ -147,6 +147,10 @@ class Settings(BaseSettings):
     ai_requires_verified_email: bool | None = None
     generation_daily_user_limit: int = Field(default=3, ge=1, le=10000)
     generation_daily_global_limit: int = Field(default=20, ge=1, le=100000)
+    # Tailored story questions use a small AI call but no draft. Past these limits the
+    # general questions are shown instead of an error.
+    story_questions_daily_user_limit: int = Field(default=10, ge=0, le=10000)
+    story_questions_daily_global_limit: int = Field(default=60, ge=0, le=100000)
 
     @field_validator("database_url")
     @classmethod

@@ -11,6 +11,11 @@ export const AVAILABLE: FeatureNote[] = [
     detail: "Create a sectioned draft from a topic, then review it before publication.",
   },
   {
+    name: "Your story",
+    detail:
+      "Answer three questions about your own experience, by typing or speaking, in any language. Your draft is built around the answers, in English, Hinglish or Hindi, and the lines that came from you are marked.",
+  },
+  {
     name: "Web research",
     detail:
       "Search for relevant source excerpts with visible links and dates. Current-topic drafts require usable evidence, and a draft without sources is marked Unresearched. Review claims before publishing.",

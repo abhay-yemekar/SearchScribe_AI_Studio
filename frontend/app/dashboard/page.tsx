@@ -45,6 +45,7 @@ import {
 } from "@/lib/api/articles";
 import type { ArticleContent, ArticleDetail, Seo } from "@/lib/api/schemas";
 import { isApiError } from "@/lib/api/errors";
+import { startStory } from "@/features/story/useStoryDraft";
 import { actionErrorMessage } from "@/features/articles/action-error";
 import { useGenerationRecovery } from "@/features/articles/useGenerationRecovery";
 
@@ -418,6 +419,44 @@ function WritingWorkspace({ session }: { session: ReturnType<typeof useSession> 
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty, saving, photoSave.isPending]);
 
+  // Each article has its own address: /dashboard?article=12 can be reloaded or bookmarked.
+  const addressRead = useRef(false);
+  useEffect(() => {
+    if (!addressRead.current) {
+      addressRead.current = true;
+      const wanted = Number(new URLSearchParams(window.location.search).get("article"));
+      if (Number.isSafeInteger(wanted) && wanted > 0 && wanted !== selectedId) {
+        // The address is an external source, read once when the workspace opens.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        requestAction(() => {
+          setSelectedId(wanted);
+          setActiveTab("article");
+        });
+        return;
+      }
+    }
+    window.history.replaceState(
+      null,
+      "",
+      selectedId === null ? "/dashboard" : `/dashboard?article=${selectedId}`,
+    );
+    // Only a change of article changes the address.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId]);
+
+  const handleStory = () => {
+    const topic = query.trim();
+    if (topic.length < 3) {
+      setActionError("Enter a topic (at least 3 characters).");
+      queryInputRef.current?.focus();
+      return;
+    }
+    requestAction(() => {
+      startStory(queryClient, user!.id, topic);
+      router.push("/write");
+    });
+  };
+
   const handleGenerate = () => {
     const topic = query.trim();
     if (topic.length < 3) {
@@ -623,9 +662,17 @@ function WritingWorkspace({ session }: { session: ReturnType<typeof useSession> 
             />
             <button
               type="button"
+              onClick={handleStory}
+              disabled={busy}
+              className="studio-primary-action flex shrink-0 items-center justify-center rounded-lg bg-[#e0f06b] px-5 py-3 text-sm font-semibold text-[#17252b] transition-colors hover:bg-[#d3e458] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Start with my story
+            </button>
+            <button
+              type="button"
               onClick={handleGenerate}
               disabled={busy || !!recovery.pendingKey}
-              className="studio-primary-action flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#e0f06b] px-5 py-3 text-sm font-semibold text-[#17252b] transition-colors hover:bg-[#d3e458] disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex shrink-0 items-center justify-center gap-2 rounded-lg border border-stone-300 bg-white px-5 py-3 text-sm font-semibold text-[#17252b] transition-colors hover:border-[#17252b] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {generate.isPending ? (
                 <Spinner />
@@ -638,8 +685,9 @@ function WritingWorkspace({ session }: { session: ReturnType<typeof useSession> 
           <p
             className={`${selectedId !== null ? "sr-only" : "mt-2"} text-xs text-slate-500`}
           >
-            Tip: press <kbd className="rounded-sm bg-stone-100 px-1">Ctrl</kbd>+
-            <kbd className="rounded-sm bg-stone-100 px-1">Enter</kbd> to generate.
+            Your story asks three quick questions, so the post has something only you could
+            write. Generate uses research alone: press <kbd className="rounded-sm bg-stone-100 px-1">Ctrl</kbd>+
+            <kbd className="rounded-sm bg-stone-100 px-1">Enter</kbd>.
           </p>
         </div>
 
