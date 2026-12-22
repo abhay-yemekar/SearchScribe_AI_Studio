@@ -127,7 +127,7 @@ never uses a draft.
 `{"query", "story": [{"question", "answer"}], "language": "english" | "hindi" | "hinglish"}`.
 The article's `content.story` then holds the answers as written and `lines`: the text
 that came from each answer. It is server-owned, like `research`; a save can't change it,
-and lines an edit rewords are dropped. It is `null` for drafts without a story, and it
+and lines an edit rewords are dropped. It is left out for drafts without a story, and it
 is never part of the HTML or Markdown.
 
 ## Generation request recovery and daily limits

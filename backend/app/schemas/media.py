@@ -100,7 +100,9 @@ class ArticlePhoto(PhotoAsset):
 
 class ArticleDocument(GeneratedArticle):
     photos: list[ArticlePhoto] = Field(default_factory=list, max_length=4)
-    story: ArticleStory | None = None
+    # Left out when there is none, so other articles are stored and returned exactly as an
+    # earlier version of the app would, and a rollback sees no difference.
+    story: ArticleStory | None = Field(default=None, exclude_if=lambda story: story is None)
 
     @model_validator(mode="after")
     def photo_placements(self) -> ArticleDocument:

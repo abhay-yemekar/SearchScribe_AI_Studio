@@ -23,7 +23,7 @@ from app.ai.story import (
     take_own_lines,
 )
 from app.core.config import settings
-from app.db.models import Generation
+from app.db.models import ArticleVersion, Generation
 from app.schemas.story import StoryAnswer
 
 QUESTIONS = "/api/v1/articles/story-questions"
@@ -116,8 +116,10 @@ def test_a_draft_without_a_story_is_unchanged(
     client: TestClient, token: str, db_session: Session,
 ) -> None:
     article = write(client, token)
-    assert article["content"]["story"] is None
+    assert "story" not in article["content"]
     assert db_session.scalars(select(Generation)).one().prompt_version == "v5"
+    # A rollback must see the same stored article; the backup rehearsal checks this too.
+    assert "story" not in db_session.scalars(select(ArticleVersion)).one().content
 
 
 def test_a_retry_key_belongs_to_one_story(client: TestClient, token: str) -> None:
@@ -259,7 +261,7 @@ def test_a_copy_keeps_the_story(client: TestClient, token: str) -> None:
 def test_older_articles_still_open(client: TestClient, token: str) -> None:
     article = generate_article(client, token)
     opened = client.get(f"/api/v1/articles/{article['id']}", headers=auth_headers(token))
-    assert opened.json()["content"]["story"] is None
+    assert "story" not in opened.json()["content"]
 
 
 # --- tags ------------------------------------------------------------------------------
