@@ -20,6 +20,11 @@ class GenerateArticleRequest(BaseModel):
     story: list[StoryAnswer] = Field(default_factory=list, max_length=MAX_STORY_ANSWERS)
     # Answers may be in another language than the post, so a story draft asks for one.
     language: PostLanguage | None = None
+    # The browser's IANA zone, such as Asia/Kolkata. It tells the research which country
+    # the readers are probably in when the topic names none.
+    time_zone: str | None = Field(
+        default=None, max_length=64, pattern=r"^[A-Za-z_]+(?:/[A-Za-z0-9_+-]+){0,2}$",
+    )
 
     @field_validator("query", mode="before")
     @classmethod

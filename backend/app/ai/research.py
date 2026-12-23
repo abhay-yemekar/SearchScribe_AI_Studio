@@ -1,4 +1,5 @@
-"""Bounded topic-independent web search; result pages are never fetched by this API."""
+"""Bounded topic-independent web search. The search service sends the text of each page it
+found; this API never opens a result page itself."""
 
 from __future__ import annotations
 
@@ -6,19 +7,40 @@ import asyncio
 import json
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Literal
+from urllib.parse import urlsplit
 
 import httpx
 from pydantic import ValidationError
 
 from ..core.config import settings
 from .budget import remaining_operation_seconds
+from .passages import PageReader, PageText, split_passages
+from .places import names_country
+from .research_memory import recall, remember
 from .research_plan import ResearchPlan
 from .schemas import ResearchSource, ResearchSummary
 
 TAVILY_SEARCH_URL = "https://api.tavily.com/search"
+PASSAGES_PER_PAGE = 4
+OFFICIAL_PLACES = 2
+ENOUGH_LOCAL_PAGES = 4
+REMEMBER_SECONDS = 6 * 3600
+REMEMBER_CURRENT_SECONDS = 3600
+
+# .gov.in, .gov, .edu, .ac.uk, .nic.in, .gob.mx, .int: who runs the site, not whether it is right.
+_OFFICIAL_SITE = re.compile(
+    r"(?:^|\.)(?:(?:gov|edu|mil|int)|(?:gov|govt|gob|gouv|edu|ac|nic|mil)\.[a-z]{2})$"
+)
+# Anyone can post here, and the page text is mostly comments or a sign-in wall.
+_POSTS_BY_ANYONE = re.compile(
+    r"(?:^|\.)(?:facebook|instagram|linkedin|pinterest|quora|reddit|tiktok|threads|twitter|x|"
+    r"youtube|brainly|scribd|slideshare)\.(?:com|net|in)$"
+)
+_MACHINE_COPY = re.compile(r"^https?://translate\.google\.|\.translate\.goog(?:/|$)")
+_SHARED_SUFFIX = re.compile(r"\.(?:co|com|org|net|gov|ac|edu|nic|res|gen|ind)\.[a-z]{2}$")
 
 
 def needs_current_sources(query: str) -> bool:
@@ -97,8 +119,8 @@ def _no_evidence(window: tuple[date, date] | None) -> ResearchResult:
 
 
 async def _search(
-    query: str, api_key: str, window: tuple[date, date] | None,
-    depth: Literal["basic", "advanced"] = "basic",
+    query: str, api_key: str, window: tuple[date, date] | None, country: str = "",
+    sites: list[str] | None = None,
 ) -> dict[str, object]:
     date_parameters: dict[str, object] = {}
     if window is not None:
@@ -110,7 +132,8 @@ async def _search(
             "end_date": (window[1] + timedelta(days=1)).isoformat(),
             "filter_by_published_date": True,
         }
-    # Explicit depth only; no automatic cost expansion, redirects or URL tools.
+    # One credit whatever the number of results, whole pages included. Explicit depth
+    # only; no automatic cost expansion, redirects or URL tools.
     timeout_seconds = min(settings.research_timeout_seconds, remaining_operation_seconds())
     if timeout_seconds <= 0:
         raise TimeoutError("Research operation deadline exhausted")
@@ -129,16 +152,18 @@ async def _search(
                 },
                 json={
                     "query": query,
-                    "search_depth": depth,
+                    "search_depth": "basic",
                     "topic": "general",
-                    "max_results": settings.research_max_results,
+                    "max_results": settings.research_candidates,
                     "chunks_per_source": 3,
                     "include_published_date": True,
                     "include_answer": False,
-                    "include_raw_content": False,
+                    "include_raw_content": "markdown",
                     "include_images": False,
                     "include_favicon": False,
                     "auto_parameters": False,
+                    **({"country": country} if country else {}),
+                    **({"include_domains": sites} if sites else {}),
                     **date_parameters,
                 },
             ) as response:
@@ -168,15 +193,23 @@ def _text(value: object, limit: int) -> str:
 
 async def _search_lanes(
     query: str, api_key: str, window: tuple[date, date] | None, plan: ResearchPlan | None,
-) -> tuple[list[dict[str, object]], bool]:
-    queries = [query]
+) -> tuple[list[list[dict[str, object]]], bool]:
+    country = plan.country if plan else ""
+    searches: list[tuple[str, list[str] | None]] = [(query, None)]
     if plan and plan.supplemental_query and plan.supplemental_query.casefold() != query.casefold():
-        queries.append(plan.supplemental_query)
+        searches.append((plan.supplemental_query, None))
+    # Regulators, ministries and makers rarely reach the first pages of an open search.
+    if plan and plan.official_sites:
+        # The topic keeps the search on the subject; the phrase is how such a body puts it.
+        wanted = f"{query}: {plan.official_query}" if plan.official_query else query
+        # The service refuses a bare "gov" but takes "*.gov".
+        searches.append((wanted, [site if "." in site else f"*.{site}"
+                                  for site in plan.official_sites]))
     # Concurrent discovery shares the operation deadline; each response is bounded. No
-    # recursive search, automatic deep search, result-page fetch or domain list.
+    # recursive search, automatic deep search or result-page fetch.
     payloads = await asyncio.gather(
-        *(_search(term, api_key, window, "basic" if index == 0 else "advanced")
-          for index, term in enumerate(queries)), return_exceptions=True,
+        *(_search(term, api_key, window, country, sites) for term, sites in searches),
+        return_exceptions=True,
     )
     results: list[list[dict[str, object]]] = []
     for payload in payloads:
@@ -184,76 +217,247 @@ async def _search_lanes(
             continue
         entries = payload["results"]
         assert isinstance(entries, list)
-        results.append([entry for entry in entries[:settings.research_max_results]
+        results.append([entry for entry in entries[:settings.research_candidates]
                         if isinstance(entry, dict)])
     if not results:
         raise ValueError("All research lanes unavailable")
-    # Interleave so complementary discovery cannot be squeezed out by the first
-    # query. IDs are assigned only after deduplication, validation and budgeting.
-    combined = [lane[index] for index in range(settings.research_max_results)
-                for lane in results if index < len(lane)]
-    return combined, len(results) != len(queries)
+    return results, len(results) != len(searches)
+
+
+@dataclass(frozen=True)
+class _Candidate:
+    source: ResearchSource
+    page: PageText
+    relevance: float
+    official: bool
+    local: bool = False
+    fit: float = 0.0
+    text: str = ""
+
+
+def _host(url: str) -> str:
+    return (urlsplit(url).hostname or "").rstrip(".").lower()
+
+
+def _site(url: str) -> str:
+    """The site a page belongs to: hindi.news18.com and www.news18.com are one site."""
+    labels = _host(url).split(".")
+    return ".".join(labels[-3 if _SHARED_SUFFIX.search(_host(url)) else -2:])
+
+
+def _same_page(url: str) -> str:
+    """One key for the www, mobile, AMP and Markdown copies of a page."""
+    parts = urlsplit(url)
+    path = re.sub(r"/amp(?=/|$)|\.md$", "", parts.path).rstrip("/")
+    return f"{re.sub(r'^(?:www|m|amp)[.]', '', _host(url))}{path}?{parts.query}"
+
+
+def _is_official(url: str, plan: ResearchPlan | None) -> bool:
+    host = _host(url)
+    return bool(_OFFICIAL_SITE.search(host)) or any(
+        host == site or host.endswith(f".{site}") for site in (plan.official_sites if plan else [])
+    )
+
+
+def _readable_title(title: str, page: str, url: str) -> str:
+    """PDFs often come titled with their own address or a scrap of markup."""
+    front_matter = re.match(r"---\s+title:\s*(.+?)(?:\s+\w+:\s|$)", title)
+    plain = _text(re.sub(r"<[^<>]{1,40}>", " ", front_matter[1] if front_matter else title), 300)
+    # One word such as "CIRCULAR" says little; scripts without spaces are titles as they are.
+    if " " in plain or not plain.isascii():
+        return plain
+    opening = next(iter(split_passages(page[:4000])), "")
+    if len(opening) > 90:
+        return f"{opening[:90].rsplit(' ', 1)[0]}…"
+    return f"Document on {_host(url)}" if plain.startswith("http") else plain or title
+
+
+def _score(result: dict[str, object]) -> float | None:
+    score = result.get("score")
+    return (float(score) if isinstance(score, (int, float)) and not isinstance(score, bool)
+            and math.isfinite(score) else None)
+
+
+def _candidates(
+    lanes: list[list[dict[str, object]]], window: tuple[date, date] | None, today: date,
+    plan: ResearchPlan | None,
+) -> list[_Candidate]:
+    """Usable pages from every search, each page once."""
+    found: dict[str, _Candidate] = {}
+    # Scores of two different searches are not comparable, so each is taken relative to its
+    # own best result, unless that search found nothing that really fits.
+    bests = [max((score for result in lane if (score := _score(result)) is not None), default=0.0)
+             for lane in lanes]
+    for lane, lane_best in zip(lanes, bests, strict=True):
+        best = max(lane_best, 0.75 * max(bests)) or 1.0
+        for result in lane:
+            score = _score(result)
+            if score is None or score < settings.research_min_score:
+                continue
+            extract = _text(result.get("content"), settings.research_max_excerpt_chars)
+            if len(extract) < 80 or len(extract.split()) < 12:
+                continue
+            title, url = _text(result.get("title"), 300), result.get("url")
+            if not title or not isinstance(url, str) or _MACHINE_COPY.search(url):
+                continue
+            raw = result.get("raw_content")
+            page = PageText(raw if isinstance(raw, str) else "", extract)
+            try:
+                # The real ID is given once the order is known.
+                source = ResearchSource(
+                    id="S1", title=_readable_title(title, page.page, url), url=url,
+                    published_at=result.get("published_date"),
+                )
+            except ValidationError:
+                continue
+            reported_date = _reported_date(source)
+            if reported_date is not None and reported_date > today:
+                continue
+            if window is not None and (
+                reported_date is None or not window[0] <= reported_date <= window[1]
+            ):
+                continue
+            relevance = score / best
+            key = _same_page(url)
+            earlier = found.get(key)
+            if earlier is None:
+                found[key] = _Candidate(source, page, relevance, _is_official(url, plan))
+            else:
+                # Two different searches agreed on this page.
+                found[key] = replace(
+                    earlier, relevance=max(earlier.relevance, relevance) + 0.05,
+                )
+    return list(found.values())
+
+
+def _read_and_rank(
+    candidates: list[_Candidate], query: str, plan: ResearchPlan | None, today: date,
+) -> list[_Candidate]:
+    """Best first, each with the passages worth reading.
+
+    A page counts for how well it matched the search and how much of the topic and the
+    readers' questions it answers. Being official, or about the readers' country, counts
+    only as far as the page is about the subject at all.
+    """
+    reader = PageReader(
+        [candidate.page for candidate in candidates],
+        f"{query} {plan.supplemental_query}" if plan else query,
+        plan.reader_questions if plan else [],
+    )
+    answers = [reader.answers(number) for number in range(len(candidates))]
+    most = max(answers, default=0) or 1
+    ranked: list[tuple[float, _Candidate]] = []
+    for number, candidate in enumerate(candidates):
+        fit = answers[number] / most
+        value = candidate.relevance + fit / 2
+        if candidate.official:
+            value += 0.3 * fit
+        local = bool(plan and plan.country and names_country(
+            f"{candidate.source.title} {candidate.page.extract} {candidate.page.page}",
+            plan.country,
+        ))
+        if local:
+            value += 0.2 * fit
+        # In news about a post, the post itself is the best source.
+        if _POSTS_BY_ANYONE.search(_host(candidate.source.url)) and not (
+            plan and plan.mode == "reporting"
+        ):
+            value -= 0.5
+        reported = _reported_date(candidate.source)
+        if plan and plan.requires_current_sources and reported and (today - reported).days > 730:
+            value -= 0.2
+        ranked.append((value, replace(candidate, local=local, fit=fit, text=reader.best(
+            number, count=PASSAGES_PER_PAGE, max_chars=settings.research_max_excerpt_chars,
+        ))))
+    return [candidate for _, candidate in sorted(ranked, key=lambda item: -item[0])]
+
+
+def _choose(ranked: list[_Candidate], plan: ResearchPlan | None) -> list[_Candidate]:
+    """The pages the article will be written from, best first.
+
+    Different sites, so one site's opinion can't fill the article; documentation is the
+    exception, because its pages complete each other. Pages written to rank in searches
+    repeat every question, so official ones would rarely win a place: two are kept for them.
+    Two others stay for pages written for readers: rules alone rarely explain how to do it.
+    """
+    unique: dict[str, _Candidate] = {}
+    for candidate in ranked:
+        # The same document can have a second address, such as an old and a new docs site.
+        unique.setdefault(
+            candidate.source.title.casefold() + candidate.page.extract[:300], candidate,
+        )
+    pages = list(unique.values())
+    limit = settings.research_max_results
+    # Sowing dates or fees from another country read just as sure of themselves. With enough
+    # pages about the readers' own country, the others are not needed at all.
+    nearby = [page for page in pages if page.local or page.official]
+    if sum(page.local for page in nearby) >= ENOUGH_LOCAL_PAGES:
+        pages = nearby
+    if plan and plan.primary_sources_only:
+        return sorted(pages, key=lambda page: not page.official)[:limit]
+    per_site = 3 if plan and plan.mode == "reference" else 1
+    chosen: list[_Candidate] = []
+    for page in pages:
+        if (page.official and page.fit >= 0.4 and page.relevance >= 0.8
+                and len(chosen) < min(OFFICIAL_PLACES, limit - 1)
+                and _site(page.source.url) not in {_site(other.source.url) for other in chosen}):
+            chosen.append(page)
+    for strict in (True, False):
+        for page in pages:
+            if len(chosen) == limit or page in chosen:
+                continue
+            site = _site(page.source.url)
+            if strict and (
+                sum(_site(other.source.url) == site for other in chosen) >= per_site
+                or (page.official
+                    and sum(other.official for other in chosen) >= limit - OFFICIAL_PLACES)
+            ):
+                continue
+            chosen.append(page)
+    return sorted(chosen, key=pages.index)
 
 
 def retrieve_sources(query: str, *, plan: ResearchPlan | None = None) -> ResearchResult:
+    """Search once per topic and plan; the same request soon after reuses the answer."""
+    key = ("sources", query.casefold(), plan.model_dump_json() if plan else "",
+           datetime.now(UTC).date())
+    earlier = recall(key)
+    if isinstance(earlier, ResearchResult):
+        return earlier
+    result, complete = _retrieve(query, plan)
+    if complete:
+        current = plan.requires_current_sources if plan else needs_current_sources(query)
+        remember(key, result, seconds=REMEMBER_CURRENT_SECONDS if current else REMEMBER_SECONDS)
+    return result
+
+
+def _retrieve(query: str, plan: ResearchPlan | None) -> tuple[ResearchResult, bool]:
+    """The evidence, and whether every search answered and found some."""
     queried_at = datetime.now(UTC)
     window = publication_window(query, queried_at.date(), plan)
     api_key = settings.tavily_api_key.strip()
     if not api_key:
         return ResearchResult(
             ResearchSummary(), "Live web research is not configured.", "not_configured"
-        )
+        ), False
     try:
         # Synchronous generation runs in a FastAPI worker thread.
-        results, partial = asyncio.run(_search_lanes(query, api_key, window, plan))
+        lanes, partial = asyncio.run(_search_lanes(query, api_key, window, plan))
     except (httpx.HTTPError, TimeoutError, ValueError):
         # Never expose provider response bodies, API keys or recipient/topic data.
         return ResearchResult(
             ResearchSummary(), "Live web research is temporarily unavailable.", "unavailable"
-        )
+        ), False
 
-    sources: list[ResearchSource] = []
-    excerpts: list[str] = []
-    seen_urls: set[str] = set()
-    # Only bounded returned candidates are considered; no extra network requests.
-    for result in results:
-        if len(sources) >= settings.research_max_results:
-            break
-        score = result.get("score")
-        if (
-            isinstance(score, bool)
-            or not isinstance(score, (int, float))
-            or not math.isfinite(score)
-            or score < settings.research_min_score
-        ):
-            continue
-        excerpt = _text(result.get("content"), settings.research_max_excerpt_chars)
-        if len(excerpt) < 80 or len(excerpt.split()) < 12:
-            continue
-        title = _text(result.get("title"), 300)
-        url = result.get("url")
-        if not title or not isinstance(url, str) or url in seen_urls:
-            continue
-        try:
-            source = ResearchSource(
-                id=f"S{len(sources) + 1}", title=title, url=url,
-                published_at=result.get("published_date"),
-            )
-        except ValidationError:
-            continue
-        reported_date = _reported_date(source)
-        if reported_date is not None and reported_date > queried_at.date():
-            continue
-        if window is not None and (
-            reported_date is None or not window[0] <= reported_date <= window[1]
-        ):
-            continue
-        seen_urls.add(url)
-        sources.append(source)
-        excerpts.append(excerpt)
-
-    if not sources:
-        return _no_evidence(window)
+    today = queried_at.date()
+    chosen = _choose(
+        _read_and_rank(_candidates(lanes, window, today, plan), query, plan, today), plan,
+    )
+    if not chosen:
+        return _no_evidence(window), False
+    sources = [candidate.source.model_copy(update={"id": f"S{number}"})
+               for number, candidate in enumerate(chosen, 1)]
+    excerpts = [candidate.text for candidate in chosen]
 
     intent = ""
     if plan is not None:
@@ -265,6 +469,7 @@ def retrieve_sources(query: str, *, plan: ResearchPlan | None = None) -> Researc
             + ("Reference discovery is not restricted by publication date: maintained documents "
                "can be old or undated. This does not verify currentness or primary authorship. "
                if plan.mode == "reference" else "")
+            + (f"The readers are in: {plan.country.title()}. " if plan.country else "")
         )
     date_coverage = (
         f"Requested publication/update window: {window[0]} through {window[1]} (UTC). "
@@ -274,7 +479,8 @@ def retrieve_sources(query: str, *, plan: ResearchPlan | None = None) -> Researc
     notice = (
         f"Query UTC date: {queried_at.date()}. " + intent + date_coverage +
         ("Coverage is partial: one search request was unavailable. " if partial else "") +
-        "Coverage: relevant web search excerpts, not complete pages or verified facts. "
+        "Coverage: the passages of each page closest to the topic, not complete pages or "
+        "verified facts. "
         "Search rankings do not guarantee accuracy, primary authorship or completeness. "
         "The retrieval timestamp is not a publication date. Reported publication/update dates "
         "are provider estimates. Do not call a post/event the absolute latest unless dated "
@@ -294,7 +500,7 @@ def retrieve_sources(query: str, *, plan: ResearchPlan | None = None) -> Researc
         usable_sources.append(source)
         remaining -= len(record) + 1
     if not usable_sources:
-        return _no_evidence(window)
+        return _no_evidence(window), False
     summary = ResearchSummary(
         status="sources_retrieved",
         retrieved_at=queried_at.isoformat(),
@@ -304,4 +510,4 @@ def retrieve_sources(query: str, *, plan: ResearchPlan | None = None) -> Researc
         summary, notice + "\n".join(records),
         excerpts={source.id: excerpt for source, excerpt in zip(sources, excerpts, strict=True)
                   if source in usable_sources},
-    )
+    ), not partial

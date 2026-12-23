@@ -13,7 +13,7 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
-from app.ai import research
+from app.ai import research, research_memory
 from app.ai.research_plan import ResearchPlan
 from app.ai.schemas import GeneratedArticle, ResearchSource
 from app.core.config import Settings
@@ -82,8 +82,10 @@ def test_actual_query_uses_only_fixed_basic_search_endpoint(
     payload = json.loads(requests[0].content)
     assert payload["query"] == query
     assert payload["search_depth"] == "basic" and payload["auto_parameters"] is False
-    assert payload["max_results"] <= 5
-    assert payload["include_answer"] is False and payload["include_raw_content"] is False
+    # Whole pages, and more of them, cost the same one credit.
+    assert payload["max_results"] == 15 and payload["include_raw_content"] == "markdown"
+    assert payload["include_answer"] is False
+    assert "country" not in payload and "include_domains" not in payload
     assert found.summary.status == "sources_retrieved"
     assert found.summary.sources[0].published_at == "2026-10-13T04:00:00+00:00"
     assert found.summary.retrieved_at != found.summary.sources[0].published_at
@@ -125,7 +127,8 @@ def test_unsafe_sources_are_not_exposed_or_fetched(
 def test_duplicate_low_score_short_invalid_results_are_filtered(monkeypatch: pytest.MonkeyPatch):
     _client(monkeypatch, lambda _: _response([
         _result(score=0.01), _result(content="Too short"), _result(), _result(),
-        _result(url="https://other.example.com/report", published_date="not a date"),
+        _result(url="https://other.example.com/report", title="Another report",
+                published_date="not a date"),
     ]))
     found = research.retrieve_sources("any topic")
     assert [s.id for s in found.summary.sources] == ["S1", "S2"]
@@ -299,8 +302,10 @@ def test_configured_window_filters_stale_future_and_undated_sources_locally(
             _result(url="https://news.example.com/stale", published_date="2026-09-29"),
             _result(url="https://news.example.com/future", published_date="2026-10-14"),
             _result(url="https://news.example.com/undated", published_date=None),
-            _result(url="https://news.example.com/boundary", published_date="2026-09-30"),
-            _result(url="https://news.example.com/today", published_date="2026-10-13"),
+            _result(url="https://news.example.com/boundary", title="The oldest allowed",
+                    published_date="2026-09-30"),
+            _result(url="https://news.example.com/today", title="From today",
+                    published_date="2026-10-13"),
         ])
 
     _client(monkeypatch, handler)
@@ -347,7 +352,8 @@ def test_reference_discovery_keeps_undated_and_older_docs_without_claiming_autho
         payloads.append(payload)
         if payload["query"] == "Publisher current overview":
             return _response([_result(
-                url="https://publisher.example.com/overview", published_date=None,
+                url="https://publisher.example.com/overview", title="The overview",
+                published_date=None,
             )])
         return _response([_result(published_date="2024-06-01")])
 
@@ -358,8 +364,9 @@ def test_reference_discovery_keeps_undated_and_older_docs_without_claiming_autho
         "Current service capabilities", "Publisher current overview",
     }
     assert all("start_date" not in p and "include_domains" not in p for p in payloads)
-    assert [p["search_depth"] for p in payloads] == ["basic", "advanced"]
-    assert [s.published_at for s in found.summary.sources] == ["2024-06-01", None]
+    assert [p["search_depth"] for p in payloads] == ["basic", "basic"]
+    # Both are kept; for a current topic the two-year-old page comes last.
+    assert [s.published_at for s in found.summary.sources] == [None, "2024-06-01"]
     assert "official/first-party evidence only" in found.context
     assert "does not verify currentness or primary authorship" in found.context
 
@@ -385,14 +392,16 @@ def test_complementary_discovery_is_bounded_deduplicated_and_survives_one_failed
         query = json.loads(request.content)["query"]
         calls.append(query)
         return _response([_result()], 500) if query == "Current topic" else _response([
-            _result(), _result(), *[_result(url=f"https://publisher.example.com/{i}")
-                                   for i in range(7)],
+            _result(), _result(), *[
+                _result(url=f"https://publisher.example.com/{i}", title=f"Overview, part {i}")
+                for i in range(7)
+            ],
         ])
 
     _client(monkeypatch, handler)
     found = research.retrieve_sources("Current topic", plan=_plan())
     assert len(calls) == 2
-    assert len(found.summary.sources) == 4  # At most five candidates per lane, one duplicate.
+    assert len(found.summary.sources) == 6  # Eight different pages; six become sources.
     assert "Coverage is partial" in found.context
     assert len({s.url for s in found.summary.sources}) == len(found.summary.sources)
 
@@ -400,3 +409,222 @@ def test_complementary_discovery_is_bounded_deduplicated_and_survives_one_failed
 def test_future_docs_are_excluded_even_without_a_reporting_window(monkeypatch):
     _client(monkeypatch, lambda _: _response([_result(published_date="2026-10-14")]))
     assert research.retrieve_sources("Current docs", plan=_plan()).failure == "no_evidence"
+
+
+# --- which pages become sources --------------------------------------------------------
+
+
+def _general(**updates):
+    return ResearchPlan(**{
+        "mode": "general", "supplemental_query": "", "requires_current_sources": False,
+        "primary_sources_only": False, "clarification_question": "", **updates,
+    })
+
+
+def _page(url: str, about: str, **updates: object) -> dict[str, object]:
+    """A page of its own: the title, extract and text all say what it is about."""
+    text = f"{about}. It explains the subject in enough words to be of use to somebody reading it."
+    return _result(url=url, title=f"{about} ({url})", content=text,
+                   raw_content=f"# {about}\n\n{text}\n", **updates)
+
+
+def _found(monkeypatch: pytest.MonkeyPatch, plan: ResearchPlan | None,
+           *answers: list[object], query: str = "Growing tomatoes") -> list[str]:
+    """Run the searches with one prepared answer each; return the chosen URLs."""
+    left = list(answers)
+    _client(monkeypatch, lambda _: _response(left.pop(0) if left else []))
+    return [source.url for source in research.retrieve_sources(query, plan=plan).summary.sources]
+
+
+def test_official_sites_get_a_search_of_their_own(monkeypatch):
+    payloads = []
+
+    def handler(request):
+        payloads.append(json.loads(request.content))
+        return _response([_result()])
+
+    _client(monkeypatch, handler)
+    research.retrieve_sources("UPI limits", plan=_general(
+        depends_on_place=True, country="India", supplemental_query="UPI daily limit India",
+        official_sites=["npci.org.in"], official_query="per transaction limit circular",
+    ))
+    assert sorted(p["query"] for p in payloads) == [
+        "UPI daily limit India", "UPI limits", "UPI limits: per transaction limit circular",
+    ]
+    limited = [p for p in payloads if "include_domains" in p]
+    assert [p["include_domains"] for p in limited] == [["npci.org.in", "gov.in"]]
+    assert all(p["country"] == "india" for p in payloads)
+    assert all(p["search_depth"] == "basic" for p in payloads)  # Three credits at most.
+
+
+def test_american_government_sites_are_asked_for_in_a_form_the_service_accepts(monkeypatch):
+    sites = []
+
+    def handler(request):
+        sites.append(json.loads(request.content).get("include_domains"))
+        return _response([_result()])
+
+    _client(monkeypatch, handler)
+    research.retrieve_sources("Selling home food", plan=_general(
+        depends_on_place=True, country="USA", official_sites=["fda.gov"],
+    ))
+    assert ["fda.gov", "*.gov"] in sites
+
+
+def _official_and_blogs(official: int) -> list[object]:
+    # The blogs match better and repeat the question; the official pages are drier.
+    return [
+        *[_page(f"https://blog{i}.com/tomatoes", "How much water? Growing tomatoes in pots")
+          for i in range(9)],
+        *[_page(f"https://body{i}.gov.in/{part}", f"Water for tomatoes in pots, leaflet {i}{part}",
+                score=0.75) for i in range(official) for part in "ab"],
+    ]
+
+
+_WATER = {"reader_questions": ["How much water in pots?", "How are pots for growing chosen?"]}
+
+
+@pytest.mark.parametrize("available,used", [(1, 1), (2, 2), (9, 4)])
+def test_official_sites_keep_a_place_and_readers_pages_too(monkeypatch, available, used):
+    urls = _found(monkeypatch, _general(**_WATER), _official_and_blogs(available))
+    official = [url for url in urls if ".gov.in" in url]
+    assert len(urls) == 6 and min(available, 2) <= len(official) <= used
+    assert len({url.split("/")[2] for url in official}) == len(official)  # Different bodies.
+
+
+def test_an_official_page_about_something_else_gets_no_place(monkeypatch):
+    urls = _found(monkeypatch, None, [
+        *[_page(f"https://blog{i}.com/tomatoes", "Growing tomatoes in pots") for i in range(6)],
+        _page("https://sugar.gov.in/directorate", "Directorate of sugar", score=0.5),
+    ])
+    assert len(urls) == 6 and not any("gov.in" in url for url in urls)
+
+
+@pytest.mark.parametrize("mode,most", [("general", 1), ("reference", 3)])
+def test_one_site_cannot_fill_the_article_but_documentation_can(monkeypatch, mode, most):
+    urls = _found(monkeypatch, _general(mode=mode), [
+        *[_page(f"https://www.docs.com/{i}", f"Growing tomatoes, part {i}") for i in range(5)],
+        *[_page(f"https://site{i}.co.in/x", "Growing tomatoes", score=0.7) for i in range(6)],
+    ])
+    assert len(urls) == 6 and sum("docs.com" in url for url in urls) == most
+
+
+# With only a few local pages, an answer from elsewhere is better than none.
+@pytest.mark.parametrize("local_pages,kept", [(4, False), (2, True)])
+def test_pages_from_another_country_are_left_out_when_local_ones_suffice(
+    monkeypatch, local_pages, kept,
+):
+    abroad = "https://kent.co.uk/tomatoes"
+    urls = _found(monkeypatch, _general(depends_on_place=True, country="india"), [
+        _page(abroad, "Growing tomatoes after the last frost"),
+        *[_page(f"https://garden{i}.in/tomatoes", "Growing tomatoes in Indian cities", score=0.7)
+          for i in range(local_pages)],
+    ])
+    assert (abroad in urls) is kept and len(urls) == local_pages + kept
+
+
+@pytest.mark.parametrize("mode,first", [("general", "blog"), ("reporting", "x.com")])
+def test_posts_by_anyone_come_last_unless_the_news_is_a_post(monkeypatch, mode, first):
+    urls = _found(monkeypatch, _general(mode=mode), [
+        _page("https://x.com/someone/status/1", "Growing tomatoes", score=0.9),
+        _page("https://blog.example.org/tomatoes", "Growing tomatoes", score=0.8),
+    ])
+    assert first in urls[0] and len(urls) == 2
+
+
+def test_copies_of_one_page_count_once(monkeypatch):
+    same = "Growing tomatoes at home"
+    urls = _found(monkeypatch, None, [
+        _page("https://www.garden.com/tomatoes", same),
+        _page("https://garden.com/tomatoes/", same),
+        _page("https://m.garden.com/amp/tomatoes", same),
+        _page("https://garden.com/tomatoes.md", same),
+        _page("https://translate.google.com/translate?u=https://garden.com/tomatoes", same),
+        {**_page("https://www.garden.com/tomatoes", same), "url": "https://old-garden.com/t"},
+    ])
+    assert urls == ["https://www.garden.com/tomatoes"]
+
+
+@pytest.mark.parametrize("title,shown", [
+    ("https://pib.gov.in/x?PRID=1", "UPI limits for hospitals: The daily limit is now five lakh"),
+    ("<u>CIRCULAR</u>", "UPI limits for hospitals: The daily limit is now five lakh"),
+    ("--- title: Models overview url: https://docs.example.com", "Models overview"),
+    ("<b>A dated</b> report", "A dated report"),
+    ("モデル概要", "モデル概要"),
+])
+def test_sources_have_titles_people_can_read(monkeypatch, title, shown):
+    body = ("# UPI limits for hospitals\n\nThe daily limit is now five lakh rupees for payments to "
+            "verified hospitals and schools, from the date of this circular.\n")
+    _client(monkeypatch, lambda _: _response([_result(title=title, raw_content=body)]))
+    source = research.retrieve_sources("UPI limits").summary.sources[0]
+    assert source.title.startswith(shown)
+
+
+def test_the_writer_gets_the_useful_part_of_the_whole_page(monkeypatch):
+    filler = "This part is about the history of the company and its many awards. " * 10
+    sowing = "## Sowing\n\nSow the seeds in October or November, not in May.\n"
+    shipping = "Another long part about shipping and returns. " * 14
+    _client(monkeypatch, lambda _: _response([_result(
+        raw_content=f"# Tomatoes\n\n{filler}\n\n{sowing}\n{shipping}",
+    )]))
+    found = research.retrieve_sources("tomatoes", plan=_general(
+        reader_questions=["When should the seeds be sown?"],
+    ))
+    assert "October or November" in found.excerpts["S1"]
+    assert "October or November" in found.context
+
+
+# --- trying again ----------------------------------------------------------------------
+
+
+def _count_searches(monkeypatch, answer):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return answer(len(calls))
+
+    _client(monkeypatch, handler)
+    return calls
+
+
+def test_the_same_topic_soon_after_costs_no_search(monkeypatch):
+    calls = _count_searches(monkeypatch, lambda _: _response([_result()]))
+    first = research.retrieve_sources("Growing tomatoes")
+    assert research.retrieve_sources("growing TOMATOES") == first
+    assert len(calls) == 1
+    research.retrieve_sources("Growing chillies")
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("query,hours", [("Growing tomatoes", 6), ("latest news", 1)])
+def test_remembered_research_expires(monkeypatch, query, hours):
+    clock = [1000.0]
+    monkeypatch.setattr(research_memory.time, "monotonic", lambda: clock[0])
+    calls = _count_searches(monkeypatch, lambda _: _response([_result()]))
+    research.retrieve_sources(query)
+    clock[0] += hours * 3600 - 1
+    research.retrieve_sources(query)
+    assert len(calls) == 1
+    clock[0] += 2
+    research.retrieve_sources(query)
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("answer", [
+    lambda _: _response([], 503), lambda _: _response([]),
+    lambda n: _response([_result()] if n % 2 else [], 200 if n % 2 else 503),
+])
+def test_failed_or_partial_research_is_tried_again(monkeypatch, answer):
+    calls = _count_searches(monkeypatch, answer)
+    plan = _general(supplemental_query="Tomatoes in pots")
+    research.retrieve_sources("Growing tomatoes", plan=plan)
+    research.retrieve_sources("Growing tomatoes", plan=plan)
+    assert len(calls) == 4
+
+
+def test_memory_is_bounded() -> None:
+    for number in range(research_memory.MAX_ENTRIES + 5):
+        research_memory.remember(number, "x", seconds=60)
+    assert research_memory.recall(0) is None
+    assert research_memory.recall(research_memory.MAX_ENTRIES + 4) == "x"

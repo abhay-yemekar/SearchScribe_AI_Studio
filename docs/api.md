@@ -136,6 +136,14 @@ that came from each answer. It is server-owned, like `research`; a save can't ch
 and lines an edit rewords are dropped. It is left out for drafts without a story, and it
 is never part of the HTML or Markdown.
 
+## Readers' country
+
+`POST /articles` also accepts `"time_zone"`, an IANA name such as `Asia/Kolkata`. It is
+optional. When the topic depends on a country but names none, the research uses the
+country of that zone for seasons, prices and rules. It is not stored, and it is not part
+of the retry fingerprint: the same key from another zone is the same request. A value
+that is not shaped like a zone name gets `422`.
+
 ## Generation request recovery and daily limits
 
 Send a fresh `Idempotency-Key` (16-64 ASCII letters, digits, `_` or `-`) on

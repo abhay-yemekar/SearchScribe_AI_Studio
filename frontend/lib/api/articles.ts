@@ -19,6 +19,16 @@ import {
 
 export type PostLanguage = "english" | "hindi" | "hinglish";
 
+/** Tells the research which country's seasons, prices and rules fit; never a location. */
+function timeZone(): string | undefined {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(zone) ? zone : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function generateArticle(
   query: string,
   requestKey: string = crypto.randomUUID(),
@@ -29,7 +39,11 @@ export async function generateArticle(
   const payload = await apiFetch<unknown>("/api/v1/articles", {
     method: "POST",
     headers: { "Idempotency-Key": requestKey },
-    body: JSON.stringify(story.length ? { query, story, language } : { query }),
+    body: JSON.stringify({
+      query,
+      ...(story.length ? { story, language } : {}),
+      time_zone: timeZone(),
+    }),
   });
   return articleDetailSchema.parse(payload);
 }

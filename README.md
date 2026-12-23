@@ -71,7 +71,7 @@ publication; a retrieved source or valid JSON response does not certify accuracy
 
 | Available            | Scope                                                                                     |
 | -------------------- | ----------------------------------------------------------------------------------------- |
-| Topic-based research | Tavily search, bounded excerpts, visible links and estimated source dates                 |
+| Topic-based research | Open and official-site search, the useful parts of whole pages, visible links and dates   |
 | Article + SEO        | Structured drafts, complete metadata targets, editable review status                      |
 | Editorial control    | Six rewrite styles, saved versions, conflict and unsaved-edit protection                  |
 | Credited photos      | Wikimedia Commons cover and section photos with creator, licence and editable alt text    |
@@ -170,7 +170,7 @@ matching site origin. See the [authentication setup guide](docs/auth-setup.md).
 | Website and studio | Next.js 16 App Router, React 19, TypeScript, Tailwind CSS, TanStack Query      |
 | API                | FastAPI, Pydantic, SQLAlchemy 2, Alembic                                       |
 | Generation         | Gemini and optional Groq adapters; offline mock provider for local development |
-| Research           | Tavily search with bounded source excerpts, planning and evidence selection    |
+| Research           | Tavily search of the web and official sites, planning and evidence selection   |
 | Storage            | SQLite locally; persistent Postgres in production                              |
 | Validation         | Ruff, mypy, pytest, ESLint, TypeScript, Vitest, Playwright, Docker builds      |
 

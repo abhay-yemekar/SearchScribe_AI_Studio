@@ -49,14 +49,14 @@ class StoryAnswerSet(BaseModel):
     answers: list[str]
 
 
-def _prompt_json(value: object) -> str:
+def prompt_json(value: object) -> str:
     # Keeps user text from closing the prompt's data tags.
     return (json.dumps(value, ensure_ascii=False)
             .replace("<", "\\u003c").replace(">", "\\u003e"))
 
 
 def story_json(answers: list[StoryAnswer]) -> str:
-    return _prompt_json([
+    return prompt_json([
         {"tag": f"y{number}", "question": item.question, "answer": item.answer}
         for number, item in enumerate(answers, start=1)
     ])
@@ -65,7 +65,7 @@ def story_json(answers: list[StoryAnswer]) -> str:
 def suggest_questions(query: str, provider: LLMProvider) -> ProviderResponse[StoryQuestionSet]:
     with attempt_budget(_QUESTION_SECONDS):
         response = provider.generate(
-            "story_questions", "v1", {"topic_json": _prompt_json(query)}, StoryQuestionSet,
+            "story_questions", "v1", {"topic_json": prompt_json(query)}, StoryQuestionSet,
         )
     kept: list[StoryQuestion] = []
     for item in response.data.questions:
@@ -91,7 +91,7 @@ def translate_answers(
     """
     with attempt_budget(_TRANSLATION_SECONDS):
         response = provider.generate("story_answers", "v1", {
-            "answers_json": _prompt_json([item.answer for item in answers]),
+            "answers_json": prompt_json([item.answer for item in answers]),
             "post_language": post_language,
         }, StoryAnswerSet)
     texts = [" ".join(text.split()) for text in response.data.answers]

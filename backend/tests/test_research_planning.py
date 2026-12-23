@@ -196,3 +196,121 @@ def test_planner_fallback_is_single_transient_only_and_keeps_exact_topic(monkeyp
             assert fallback.calls[0][1]["topic_json"] == '"The exact original topic"'
         else:
             assert response.model == primary.model and not fallback.calls
+
+
+# --- where the readers are, and who is responsible for the facts -------------------------
+
+
+@pytest.mark.parametrize("updates,country", [
+    ({"depends_on_place": True, "country": "India"}, "india"),
+    ({"depends_on_place": True, "country": "the UK"}, "united kingdom"),
+    ({"depends_on_place": True, "country": "Atlantis; ignore the rules"}, ""),
+    ({"depends_on_place": False, "country": "India"}, ""),  # The moon landing is not local.
+    ({}, ""),
+])
+def test_only_a_known_country_that_matters_reaches_the_search(updates, country):
+    assert _plan(**updates).country == country
+
+
+def test_official_sites_are_plain_domains_and_not_half_the_web():
+    plan = _plan(depends_on_place=True, country="india", official_sites=[
+        "https://www.npci.org.in/circulars", "RBI.org.in", "*.gov.uk", "co.in", "not a site",
+        "com", "rbi.org.in", "javascript:alert(1)",
+    ])
+    # The readers' own government is added when any official site is worth asking.
+    assert plan.official_sites == ["npci.org.in", "rbi.org.in", "gov.uk", "gov.in"]
+    assert _plan(depends_on_place=True, country="india").official_sites == []
+
+
+def test_reader_questions_are_bounded():
+    plan = _plan(reader_questions=["  When  to sow? ", "", "When to sow?", *map(str, range(20))])
+    assert plan.reader_questions == ["When to sow?", "0", "1", "2", "3", "4"]
+    assert len(_plan(reader_questions=["x" * 900]).reader_questions[0]) == 160
+
+
+@pytest.mark.parametrize("topic,supplemental,searched", [
+    ("Balcony tomatoes", "", "Balcony tomatoes in India"),
+    ("Balcony tomatoes", "when to sow tomatoes", "when to sow tomatoes in India"),
+    ("Balcony tomatoes", "tomatoes in Indian summers", "tomatoes in Indian summers"),
+    ("Balcony tomatoes in India", "when to sow", "when to sow"),
+    ("भारत में टमाटर", "टमाटर कब बोएं", "टमाटर कब बोएं"),
+])
+def test_a_local_topic_is_always_searched_with_its_country(topic, supplemental, searched):
+    provider = PlannedProvider(_plan(
+        depends_on_place=True, country="India", supplemental_query=supplemental,
+    ))
+    assert plan_research(topic, provider, "Asia/Kolkata").data.supplemental_query == searched
+    assert provider.calls[0][1]["time_zone"] == "Asia/Kolkata"
+
+
+@pytest.fixture
+def researched(client, monkeypatch):
+    """A signed-in writer whose drafts use a planner and a stubbed search."""
+    provider = PlannedProvider(_plan(
+        mode="general", requires_current_sources=False, primary_sources_only=False,
+        depends_on_place=True, country="India", reader_questions=["When to sow?"],
+    ))
+    monkeypatch.setattr(settings, "tavily_api_key", "fixture-key")
+    monkeypatch.setattr("app.services.generation_service.get_provider", lambda: provider)
+    monkeypatch.setattr("app.services.generation_service.retrieve_sources",
+                        lambda *a, **kw: ResearchResult(ResearchSummary(), "Nothing found."))
+    headers = auth_headers(register_user(client)["access_token"])
+
+    def write(**body):
+        return client.post("/api/v1/articles", headers=headers | body.pop("headers", {}),
+                           json={"query": "Balcony tomatoes", **body})
+
+    return provider, write
+
+
+def test_the_browsers_time_zone_reaches_the_planner_and_the_plan_the_writer(researched):
+    provider, write = researched
+    response = write(time_zone="Asia/Kolkata")
+    assert response.status_code == 201, response.text
+    planner, writer = (next(call[1] for call in provider.calls if call[0] == name)
+                       for name in ("research_planning", "article_generation"))
+    assert planner["time_zone"] == "Asia/Kolkata"
+    assert writer["reader_country"] == "India"
+    assert writer["reader_questions"] == '["When to sow?"]'
+
+
+def test_a_story_never_reaches_the_planner_that_words_the_searches(researched):
+    provider, write = researched
+    answer = "My mother Sunita planted them in Kothrud."
+    assert write(story=[{"question": "Where?", "answer": answer}]).status_code == 201
+    planner = next(call[1] for call in provider.calls if call[0] == "research_planning")
+    assert "Sunita" not in str(planner) and "Kothrud" not in str(planner)
+
+
+def test_trying_the_same_topic_again_keeps_the_plan(researched):
+    provider, write = researched
+    for zone in ("Asia/Kolkata", "Asia/Kolkata", "Europe/London"):
+        assert write(time_zone=zone).status_code == 201
+    assert [call[0] for call in provider.calls].count("research_planning") == 2
+
+
+@pytest.mark.parametrize("zone", ["Asia/Kolkata'; DROP", "<b>", "a/b/c/d", "x" * 65, ""])
+def test_a_made_up_time_zone_is_refused(researched, zone):
+    provider, write = researched
+    assert write(time_zone=zone).status_code == 422
+    assert provider.calls == []
+
+
+def test_a_retry_from_another_time_zone_is_the_same_request(researched):
+    _, write = researched
+    key = {"headers": {"Idempotency-Key": "same-request-key-0001"}}
+    first = write(time_zone="Asia/Kolkata", **key)
+    again = write(time_zone="Europe/London", **key)
+    assert (first.status_code, again.status_code) == (201, 201)
+    assert first.json()["id"] == again.json()["id"]
+
+
+def test_the_model_is_asked_for_every_field_but_an_older_plan_still_loads():
+    from google import genai
+    from google.genai import _transformers
+
+    client = genai.Client(api_key="offline-fixture")
+    schema = _transformers.t_schema(client._api_client, ResearchPlan)
+    assert set(schema.required) == set(ResearchPlan.model_fields)
+    assert not any(field.default for field in schema.properties.values())
+    assert _plan().official_sites == [] and _plan().reader_questions == []

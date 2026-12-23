@@ -129,6 +129,16 @@ def register_user(
 
 
 @pytest.fixture(autouse=True)
+def _forget_research() -> Generator[None, None, None]:
+    """Research is remembered for hours in the process; no test may see another's."""
+    from app.ai.research_memory import forget_all
+
+    forget_all()
+    yield
+    forget_all()
+
+
+@pytest.fixture(autouse=True)
 def _reset_mock_provider() -> Generator[None, None, None]:
     """Keep the singleton MockProvider's failure hooks from leaking across tests."""
     from app.ai.factory import get_provider

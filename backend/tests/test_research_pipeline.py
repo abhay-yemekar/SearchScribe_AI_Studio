@@ -7,6 +7,7 @@ from conftest import auth_headers, offline_review_response, register_user
 from fastapi.testclient import TestClient
 
 from app.ai.base import PermanentLLMError
+from app.ai.citations import tidy_citations
 from app.ai.mock import MockProvider
 from app.ai.research import ResearchResult
 from app.ai.schemas import (
@@ -110,7 +111,7 @@ def test_sources_survive_edit_rewrite_restore_and_export(
     )
     assert response.status_code == 201, response.text
     article = response.json()
-    assert provider.calls[0][1] == "v5"
+    assert provider.calls[0][1] == "v7"
     assert "Source S1" in provider.calls[0][2]["research_context"]
     assert article["content"]["research"] == _sources().summary.model_dump()
     assert SOURCE_URL in article["markdown"] and SOURCE_URL in article["html"]
@@ -313,3 +314,57 @@ def test_seo_repair_is_bounded_and_never_returns_clipped_description(
     assert provider.seo_calls == 2
     assert len(description) <= 160 and description.endswith(".")
     assert not description.endswith("and.")
+
+
+# --- one spelling for source marks -----------------------------------------------------
+
+
+@pytest.mark.parametrize("written,kept", [
+    ("The limit is 1 lakh (S1).", "The limit is 1 lakh [S1]."),
+    ("Both agree (S1, S2).", "Both agree [S1, S2]."),
+    ("Both agree (S1 and S2; S1).", "Both agree [S1, S2]."),
+    ("As reported (Source S2).", "As reported [S2]."),
+    ("As reported \u3010S1\u3011 and \u3010S2\u2020L4-L9\u3011.", "As reported [S1] and [S2]."),
+    ("Already right [S1].", "Already right [S1]."),
+    ("Unknown (S6) stays.", "Unknown (S6) stays."),
+    ("Half known (S1, S6) stays.", "Half known (S1, S6) stays."),
+    ("Not a mark: (see S1) or (SS1).", "Not a mark: (see S1) or (SS1)."),
+])
+def test_source_marks_get_square_brackets(written, kept):
+    article = GeneratedArticle(
+        title="Limits", introduction=written, conclusion=written,
+        sections=[{"heading": "Limits", "paragraphs": [written], "bullets": [written]}],
+    )
+    tidy_citations(article, {"S1", "S2"}, "UPI limits")
+    section = article.sections[0]
+    assert [article.introduction, article.conclusion, *section.paragraphs, *section.bullets] == (
+        [kept] * 4
+    )
+
+
+def test_a_product_named_like_a_mark_is_left_alone():
+    article = GeneratedArticle(
+        title="Old phones", introduction="The Galaxy (S4) is old, says one report (S1).",
+        sections=[{"heading": "Phones"}], conclusion="Keep it.",
+    )
+    tidy_citations(article, {"S1", "S4"}, "Is the Galaxy S4 still usable?")
+    assert article.introduction == "The Galaxy (S4) is old, says one report [S1]."
+
+
+def test_a_draft_cited_with_round_brackets_is_saved_not_thrown_away(client, monkeypatch):
+    class RoundBrackets(_Provider):
+        def generate(self, prompt_name, prompt_version, variables, schema):
+            response = super().generate(prompt_name, prompt_version, variables, schema)
+            if isinstance(response.data, GeneratedArticle):
+                response.data.introduction = "A supported fixture claim (S1)."
+            return response
+
+    _install(monkeypatch, RoundBrackets(), _sources())
+    headers = auth_headers(register_user(client)["access_token"])
+    created = client.post("/api/v1/articles", json={"query": "Claude models"}, headers=headers)
+    assert created.status_code == 201, created.text
+    assert created.json()["content"]["introduction"] == "A supported fixture claim [S1]."
+    rewritten = client.post(f"/api/v1/articles/{created.json()['id']}/rewrite",
+                            json={"style": "professional"}, headers=headers)
+    assert rewritten.status_code == 200, rewritten.text
+    assert "(S1)" not in rewritten.json()["markdown"]

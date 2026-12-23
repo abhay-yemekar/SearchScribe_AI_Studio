@@ -35,6 +35,7 @@ describe("ResearchPanel", () => {
     expect(details).toHaveAttribute("open");
     const link = within(panel).getByRole("link", { name: "Growing herbs" });
     expect(within(panel).getByText("[source-1]", { exact: true })).toBeVisible();
+    expect(within(panel).getByText("rhs.org.uk", { exact: true })).toBeVisible();
     expect(link).toHaveAttribute("href", sourced.sources[0].url);
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
