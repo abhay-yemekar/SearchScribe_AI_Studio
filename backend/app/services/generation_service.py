@@ -23,6 +23,7 @@ from ..ai.budget import (
     remaining_operation_seconds,
     within_operation_budget,
 )
+from ..ai.citations import tidy_citations
 from ..ai.draft_review import (
     DRAFT_RECHECK_PROMPT_VERSION,
     DRAFT_REVIEW_PROMPT_VERSION,
@@ -30,11 +31,17 @@ from ..ai.draft_review import (
     recheck_draft,
     review_draft,
 )
-from ..ai.evidence_review import review_evidence, select_evidence
+from ..ai.evidence_review import EVIDENCE_PROMPT_VERSION, review_evidence, select_evidence
 from ..ai.factory import get_provider
 from ..ai.renderer import _fallback_seo, render_article_html
-from ..ai.research import ResearchResult, needs_current_sources, retrieve_sources
-from ..ai.research_plan import ResearchPlan, plan_research
+from ..ai.research import (
+    REMEMBER_SECONDS,
+    ResearchResult,
+    needs_current_sources,
+    retrieve_sources,
+)
+from ..ai.research_memory import recall, remember
+from ..ai.research_plan import PLANNING_PROMPT_VERSION, ResearchPlan, plan_research
 from ..ai.routing import call_with_fallback
 from ..ai.sanitizer import sanitize_document
 from ..ai.schemas import (
@@ -47,6 +54,7 @@ from ..ai.schemas import (
 from ..ai.story import (
     article_blocks,
     keep_every_answer,
+    prompt_json,
     story_json,
     take_own_lines,
     translate_answers,
@@ -127,10 +135,10 @@ class GenerationService:
     @within_operation_budget
     def generate_article(
         self, user: User, query: str, answers: list[StoryAnswer] | None = None,
-        language: PostLanguage | None = None,
+        language: PostLanguage | None = None, time_zone: str | None = None,
     ) -> GenerationOutcome:
         query = query.strip()
-        prompt_version = "v6" if answers else "v5"
+        prompt_version = "v8" if answers else "v7"
         if not query:
             raise BadRequestError("Query cannot be empty.")
         if len(query) > settings.max_query_length:
@@ -152,33 +160,7 @@ class GenerationService:
         # Plan only when live search is configured. Mock remains fully offline.
         plan: ResearchPlan | None = None
         if provider.name != "mock" and settings.tavily_api_key.strip():
-            try:
-                planning = plan_research(query, provider)
-            except LLMError as exc:
-                self.generations.record(
-                    user_id=user.id, kind="research_plan", provider=exc.provider or provider.name,
-                    model=exc.model or provider.model, prompt_name="research_planning",
-                    prompt_version="v1", status="failed", error_code=type(exc).__name__,
-                )
-                _raise_provider_limit(exc)
-                raise ExternalServiceError(
-                    "Unable to prepare research right now. Your topic has been kept; try again.",
-                    code="RESEARCH_PLANNING_UNAVAILABLE",
-                ) from exc
-            plan = planning.data
-            self.generations.record(
-                user_id=user.id, kind="research_plan", provider=planning.provider,
-                model=planning.model, prompt_name=planning.prompt_name,
-                prompt_version=planning.prompt_version, status="success",
-                input_tokens=planning.input_tokens, output_tokens=planning.output_tokens,
-                latency_ms=planning.latency_ms,
-            )
-            if plan.clarification_question:
-                raise BadRequestError(
-                    plan.clarification_question,
-                    code="TOPIC_CLARIFICATION_REQUIRED",
-                    details={"hint": "Add this detail to your topic, then generate again."},
-                )
+            plan = self._plan(user, query, provider, time_zone)
         # Mock preview/tests never retrieve live pages or consume provider credits.
         research = (
             (retrieve_sources(query, plan=plan) if plan else retrieve_sources(query))
@@ -196,21 +178,29 @@ class GenerationService:
                 self.generations.record(
                     user_id=user.id, kind="evidence_review",
                     provider=exc.provider or review_provider, model=exc.model or review_model,
-                    prompt_name="evidence_review", prompt_version="v1", status="failed",
+                    prompt_name="evidence_review", prompt_version=EVIDENCE_PROMPT_VERSION,
+                    status="failed",
                     error_code=type(exc).__name__,
                 )
                 _raise_provider_limit(exc)
-                raise ExternalServiceError(
-                    "Unable to select reliable evidence for this draft right now. "
-                    "Your topic has been kept; try again.", code="EVIDENCE_REVIEW_UNAVAILABLE",
-                ) from exc
-            self.generations.record(
-                user_id=user.id, kind="evidence_review", provider=assessment.provider,
-                model=assessment.model, prompt_name=assessment.prompt_name,
-                prompt_version=assessment.prompt_version, status="success",
-                input_tokens=assessment.input_tokens, output_tokens=assessment.output_tokens,
-                latency_ms=assessment.latency_ms,
-            )
+                if plan.primary_sources_only:
+                    # Only the review tells an official source from one that quotes it.
+                    raise ExternalServiceError(
+                        "Unable to select reliable evidence for this draft right now. "
+                        "Your topic has been kept; try again.",
+                        code="EVIDENCE_REVIEW_UNAVAILABLE",
+                    ) from exc
+                # The passages were already chosen for the topic and its questions; the
+                # draft is written from all of them instead of being thrown away.
+                logger.warning("generation.evidence_unreviewed", extra={"user_id": user.id})
+            else:
+                self.generations.record(
+                    user_id=user.id, kind="evidence_review", provider=assessment.provider,
+                    model=assessment.model, prompt_name=assessment.prompt_name,
+                    prompt_version=assessment.prompt_version, status="success",
+                    input_tokens=assessment.input_tokens, output_tokens=assessment.output_tokens,
+                    latency_ms=assessment.latency_ms,
+                )
         if (
             provider.name != "mock"
             and ((plan.requires_current_sources or plan.primary_sources_only)
@@ -242,6 +232,8 @@ class GenerationService:
             "current_date": datetime.now(UTC).date().isoformat(),
             "research_status": research.summary.status,
             "research_context": research.context,
+            "reader_country": (plan.country.title() if plan else "") or "not known",
+            "reader_questions": prompt_json(plan.reader_questions if plan else []),
         }
         if answers:
             told = (self._answers_in(answers, _LANGUAGES[language], user, provider)
@@ -268,6 +260,7 @@ class GenerationService:
             # Discard model-provided metadata before inspecting the actual draft.
             article_response.data.research = research.summary
             source_ids = {source.id for source in research.summary.sources}
+            tidy_citations(article_response.data, source_ids, query)
             claimed_ids = _claimed_source_ids(article_response.data)
             # A post told from experience may not need a source; don't discard it for that.
             if not claimed_ids.issubset(source_ids) or (
@@ -372,6 +365,46 @@ class GenerationService:
             seo=seo,
             seo_fallback_used=seo_fallback_used,
         )
+
+    def _plan(
+        self, user: User, query: str, provider: LLMProvider, time_zone: str | None,
+    ) -> ResearchPlan:
+        """What to search for. Trying a topic again soon after keeps the same plan, so the
+        searches are the same too and their remembered answers can be used."""
+        key = ("plan", query.casefold(), time_zone, datetime.now(UTC).date())
+        earlier = recall(key)
+        if isinstance(earlier, ResearchPlan):
+            return earlier
+        try:
+            planning = plan_research(query, provider, time_zone)
+        except LLMError as exc:
+            self.generations.record(
+                user_id=user.id, kind="research_plan", provider=exc.provider or provider.name,
+                model=exc.model or provider.model, prompt_name="research_planning",
+                prompt_version=PLANNING_PROMPT_VERSION, status="failed",
+                error_code=type(exc).__name__,
+            )
+            _raise_provider_limit(exc)
+            raise ExternalServiceError(
+                "Unable to prepare research right now. Your topic has been kept; try again.",
+                code="RESEARCH_PLANNING_UNAVAILABLE",
+            ) from exc
+        plan = planning.data
+        self.generations.record(
+            user_id=user.id, kind="research_plan", provider=planning.provider,
+            model=planning.model, prompt_name=planning.prompt_name,
+            prompt_version=planning.prompt_version, status="success",
+            input_tokens=planning.input_tokens, output_tokens=planning.output_tokens,
+            latency_ms=planning.latency_ms,
+        )
+        if plan.clarification_question:
+            raise BadRequestError(
+                plan.clarification_question,
+                code="TOPIC_CLARIFICATION_REQUIRED",
+                details={"hint": "Add this detail to your topic, then generate again."},
+            )
+        remember(key, plan, seconds=REMEMBER_SECONDS)
+        return plan
 
     def _answers_in(
         self, answers: list[StoryAnswer], post_language: str, user: User, provider: LLMProvider,
@@ -568,6 +601,7 @@ class GenerationService:
             )
             response.data.research = current.research
             source_ids = {source.id for source in current.research.sources}
+            tidy_citations(response.data, source_ids, article.query)
             claimed_ids = _claimed_source_ids(response.data)
             if not claimed_ids.issubset(source_ids):
                 failure = SchemaValidationError("Rewrite contains an unsupported citation")

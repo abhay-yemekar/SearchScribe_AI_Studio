@@ -4,11 +4,13 @@ from dataclasses import replace
 
 import pytest
 from conftest import auth_headers, offline_review_response, register_user
+from pydantic import ValidationError
 
 from app.ai.base import ProviderResponse, SchemaValidationError
 from app.ai.budget import effective_timeout_seconds
-from app.ai.evidence_review import EvidenceReview, select_evidence
+from app.ai.evidence_review import EvidenceReview, select_evidence, source_passages
 from app.ai.mock import MockProvider
+from app.ai.passages import GAP
 from app.ai.research import ResearchResult
 from app.ai.research_plan import ResearchPlan
 from app.ai.schemas import ResearchSource, ResearchSummary
@@ -114,9 +116,9 @@ def test_no_primary_evidence_is_a_coverage_decline_not_an_official_answer():
     assert "first-party evidence" in found.failure_message
 
 
-@pytest.mark.parametrize("malformed", [False, True])
+@pytest.mark.parametrize("malformed,official_only", [(False, True), (True, True), (True, False)])
 def test_pipeline_filters_evidence_or_stops_before_creating_an_article(
-    client, monkeypatch, malformed,
+    client, monkeypatch, malformed, official_only,
 ):
     class SourceProvider(MockProvider):
         name = "fixture-gemini"
@@ -131,7 +133,8 @@ def test_pipeline_filters_evidence_or_stops_before_creating_an_article(
             if schema is ResearchPlan or issubclass(schema, EvidenceReview):
                 assert effective_timeout_seconds() <= (15 if schema is ResearchPlan else 20)
                 data = ResearchPlan(
-                    mode="reference", requires_current_sources=True, primary_sources_only=True,
+                    mode="reference", requires_current_sources=True,
+                    primary_sources_only=official_only,
                     supplemental_query="Original documentation", clarification_question="",
                 ) if schema is ResearchPlan else assessment()
                 if malformed and isinstance(data, EvidenceReview):
@@ -157,7 +160,12 @@ def test_pipeline_filters_evidence_or_stops_before_creating_an_article(
     headers = auth_headers(token)
     response = client.post("/api/v1/articles", json={"query": "Current official service quotas"},
                            headers=headers)
-    if malformed:
+    if malformed and not official_only:
+        # One bad answer from the reviewer no longer costs the writer the whole draft.
+        assert response.status_code == 201, response.text
+        sources = response.json()["content"]["research"]["sources"]
+        assert [source["id"] for source in sources] == ["S1", "S2"]
+    elif malformed:
         assert response.status_code == 502
         assert response.json()["error"]["code"] == "EVIDENCE_REVIEW_UNAVAILABLE"
         assert client.get("/api/v1/articles", headers=headers).json()["items"] == []
@@ -167,3 +175,29 @@ def test_pipeline_filters_evidence_or_stops_before_creating_an_article(
         writer_call = next(call for call in provider.calls if call[0] == "article_generation")
         assert SECONDARY not in writer_call[1]["research_context"]
         assert "roundup.example.com" not in response.json()["html"]
+
+
+def test_passages_from_two_parts_of_a_page_are_never_joined():
+    research = replace(references(), excerpts={
+        "S1": f"The limit is one lakh.{GAP}For hospitals it is five lakh.", "S2": "word " * 300,
+    })
+    passages = source_passages(research)
+    assert passages["S1"] == {
+        "S1-P1": "The limit is one lakh.", "S1-P2": "For hospitals it is five lakh.",
+    }
+    assert len(passages["S2"]) == 2 and all(len(text) <= 750 for text in passages["S2"].values())
+
+
+@pytest.mark.parametrize("notes,kept", [
+    ([{"text": "No official figure."}, {"limitation": " Dates are missing. "}],
+     ["No official figure.", "Dates are missing."]),
+    (["", "x" * 900, "b", "c", "d"], ["x" * 350, "b", "c"]),
+])
+def test_notes_in_an_odd_shape_do_not_cost_the_whole_review(notes, kept):
+    review = EvidenceReview(selections=[], conflicts=[], limitations=notes)
+    assert review.limitations == kept
+
+
+def test_a_note_that_is_not_text_is_still_refused():
+    with pytest.raises(ValidationError):
+        EvidenceReview(selections=[], conflicts=[], limitations=[{"a": 1, "b": 2}])

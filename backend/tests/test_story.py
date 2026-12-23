@@ -109,7 +109,7 @@ def test_a_draft_uses_the_answers_and_remembers_which_lines_are_the_writers(
     for text in (article["markdown"], article["html"], str(article["content"]["sections"])):
         assert "do ghante" in text
         assert "y1>" not in text
-    assert db_session.scalars(select(Generation)).one().prompt_version == "v6"
+    assert db_session.scalars(select(Generation)).one().prompt_version == "v8"
 
 
 def test_a_draft_without_a_story_is_unchanged(
@@ -117,7 +117,7 @@ def test_a_draft_without_a_story_is_unchanged(
 ) -> None:
     article = write(client, token)
     assert "story" not in article["content"]
-    assert db_session.scalars(select(Generation)).one().prompt_version == "v5"
+    assert db_session.scalars(select(Generation)).one().prompt_version == "v7"
     # A rollback must see the same stored article; the backup rehearsal checks this too.
     assert "story" not in db_session.scalars(select(ArticleVersion)).one().content
 

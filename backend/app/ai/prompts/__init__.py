@@ -23,10 +23,15 @@ _REGISTRY: dict[tuple[str, str], str] = {
     ("article_generation", "v5"): "article_generation_v5.md",
     # v6 is v5 plus the writer's own experience; v5 still serves drafts without one.
     ("article_generation", "v6"): "article_generation_v6.md",
+    # v7 and v8 are v5 and v6 plus the readers' country.
+    ("article_generation", "v7"): "article_generation_v7.md",
+    ("article_generation", "v8"): "article_generation_v8.md",
     ("story_answers", "v1"): "story_answers_v1.md",
     ("story_questions", "v1"): "story_questions_v1.md",
     ("research_planning", "v1"): "research_planning_v1.md",
+    ("research_planning", "v2"): "research_planning_v2.md",
     ("evidence_review", "v1"): "evidence_review_v1.md",
+    ("evidence_review", "v2"): "evidence_review_v2.md",
     ("draft_review", "v1"): "draft_review_v1.md",
     ("draft_review", "v2"): "draft_review_v2.md",
     ("draft_review", "v3"): "draft_review_v3.md",

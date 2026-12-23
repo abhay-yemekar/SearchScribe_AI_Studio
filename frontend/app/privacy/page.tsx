@@ -45,9 +45,15 @@ export default function PrivacyPage() {
             unavailable. Avoid entering sensitive personal or confidential information.
           </p>
           <p className="mt-3 leading-8 text-slate-600">
-            For web research, Tavily receives your search topic. Source excerpts are
-            passed to the selected AI provider to help write the draft; source links and
-            research dates are saved with your article versions and exports. Search
+            For web research, Tavily receives your topic, up to two search phrases the AI
+            provider writes from it, and the country your readers are probably in. The AI
+            provider works out that country from your topic and your browser&apos;s time
+            zone, which SearchScribe does not save. Your answers to Your story questions
+            are not sent to Tavily. Source excerpts are passed to the selected AI provider
+            to help write the draft; source links and research dates are saved with your
+            article versions and exports. Your topic and the text found for it stay in the
+            server&apos;s memory for up to six hours, so trying again does not repeat the
+            search. Search
             results do not establish that every claim is correct or that coverage is
             complete.
           </p>

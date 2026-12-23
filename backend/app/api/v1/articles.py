@@ -52,6 +52,7 @@ def generate_article(
     request_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> ArticleDetailOut:
     # Without a story the payload, and so the retry fingerprint, is what it always was.
+    # The time zone is left out: travelling doesn't make a retry a different request.
     story: dict[str, object] = {
         "story": [item.model_dump() for item in payload.story], "language": payload.language,
     } if payload.story else {}
@@ -59,7 +60,7 @@ def generate_article(
         current_user.id, request_key, "generation",
         {"query": payload.query, **story},
         lambda: GenerationService(db).generate_article(
-            current_user, payload.query, payload.story, payload.language,
+            current_user, payload.query, payload.story, payload.language, payload.time_zone,
         ).article.id,
     )
     response.headers["X-Generation-Request"] = key

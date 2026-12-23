@@ -7,14 +7,17 @@ from dataclasses import replace
 from types import GenericAlias
 from typing import Annotated, Literal, cast
 
-from pydantic import BaseModel, Field, create_model
+from pydantic import BaseModel, Field, create_model, field_validator
 
 from ..core.config import settings
 from .base import LLMError, LLMProvider, ProviderResponse, SchemaValidationError
 from .budget import attempt_budget
+from .passages import GAP, PASSAGE_CHARS
 from .research import ResearchResult
 from .research_plan import ResearchPlan, research_provider
 from .schemas import ResearchSummary
+
+EVIDENCE_PROMPT_VERSION = "v2"
 
 
 class EvidenceSelection(BaseModel):
@@ -24,28 +27,43 @@ class EvidenceSelection(BaseModel):
 
 
 class EvidenceConflict(BaseModel):
-    source_ids: list[str] = Field(min_length=2, max_length=5)
+    source_ids: list[str] = Field(min_length=2, max_length=6)
     description: str = Field(max_length=350)
 
 
 class EvidenceReview(BaseModel):
-    selections: list[EvidenceSelection] = Field(max_length=5)
+    selections: list[EvidenceSelection] = Field(max_length=6)
     conflicts: list[EvidenceConflict] = Field(max_length=3)
     limitations: list[Annotated[str, Field(min_length=1, max_length=350)]] = Field(max_length=3)
+
+    @field_validator("limitations", mode="before")
+    @classmethod
+    def plain_notes(cls, value: object) -> object:
+        """Models often wrap a note as {"text": "..."}. The notes are advice to the writer, so
+        their shape is forgiven; which sources and passages exist is checked as strictly as
+        ever."""
+        if not isinstance(value, list):
+            return value
+        notes = [next(iter(note.values())) if isinstance(note, dict) and len(note) == 1 else note
+                 for note in value]
+        return [note.strip()[:350] if isinstance(note, str) else note
+                for note in notes if note not in ("", None)][:3]
 
 
 def source_passages(research: ResearchResult) -> dict[str, dict[str, str]]:
     """Stable bounded text blocks; only the server copies original evidence."""
     passages: dict[str, dict[str, str]] = {}
     for source in research.summary.sources:
-        remaining = research.excerpts.get(source.id, "")
         chunks: dict[str, str] = {}
-        while remaining:
-            end = len(remaining) if len(remaining) <= 750 else remaining.rfind(" ", 0, 751)
-            if end <= 0:
-                end = min(750, len(remaining))
-            chunks[f"{source.id}-P{len(chunks) + 1}"] = remaining[:end]
-            remaining = remaining[end:].lstrip()
+        # Text on either side of a gap comes from different parts of the page.
+        for remaining in research.excerpts.get(source.id, "").split(GAP):
+            while remaining:
+                end = (len(remaining) if len(remaining) <= PASSAGE_CHARS
+                       else remaining.rfind(" ", 0, PASSAGE_CHARS + 1))
+                if end <= 0:
+                    end = min(PASSAGE_CHARS, len(remaining))
+                chunks[f"{source.id}-P{len(chunks) + 1}"] = remaining[:end]
+                remaining = remaining[end:].lstrip()
         passages[source.id] = chunks
     return passages
 
@@ -62,6 +80,7 @@ def review_evidence(
     variables = {
         "topic_json": json.dumps(query, ensure_ascii=False),
         "plan_json": plan.model_dump_json(),
+        "reader_country": plan.country.title() or "not known",
         "research_context": research.context.split("\n", 1)[0] + "\n" + json.dumps(
             references, ensure_ascii=False,
         ),
@@ -82,11 +101,13 @@ def review_evidence(
     )
     response_schema = cast(type[EvidenceReview], create_model(
         "EvidenceReviewForSources", __base__=EvidenceReview,
-        selections=(GenericAlias(list, selection_schema), Field(max_length=5)),
+        selections=(GenericAlias(list, selection_schema), Field(max_length=6)),
     ))
     try:
         with attempt_budget(20):
-            response = provider.generate("evidence_review", "v1", variables, response_schema)
+            response = provider.generate(
+                "evidence_review", EVIDENCE_PROMPT_VERSION, variables, response_schema,
+            )
             return replace(response, data=EvidenceReview.model_validate(response.data.model_dump()))
     except LLMError as exc:
         exc.provider, exc.model = provider.name, provider.model
@@ -140,7 +161,7 @@ def select_evidence(
         if primary_only and selection.role != "primary":
             continue
         selected.append(sources[source_id])
-        selected_excerpts[source_id] = " [...] ".join(
+        selected_excerpts[source_id] = GAP.join(
             text for passage_id, text in passages[source_id].items()
             if passage_id in selection.passage_ids
         )

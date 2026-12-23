@@ -95,7 +95,7 @@ class Settings(BaseSettings):
     ai_fallback_model: str = Field(default="", max_length=60)
     groq_api_key: str = Field(default="", repr=False)
     groq_max_output_tokens: int = Field(default=2048, ge=128, le=8192)
-    groq_max_input_chars: int = Field(default=20000, ge=2000, le=32000)
+    groq_max_input_chars: int = Field(default=32000, ge=2000, le=32000)
     groq_max_response_bytes: int = Field(default=512000, ge=16384, le=512000)
     groq_reasoning_effort: Literal["", "none", "low", "medium", "high"] = ""
     groq_json_mode: Literal["json_schema", "json_object"] = "json_schema"
@@ -115,10 +115,12 @@ class Settings(BaseSettings):
     draft_reviewer_reasoning_effort: Literal["", "low", "medium", "high"] = "medium"
     draft_reviewer_thinking_budget: int | None = Field(default=1024, ge=0, le=8192)
     research_timeout_seconds: float = Field(default=12, ge=1, le=30)
-    research_max_results: int = Field(default=5, ge=1, le=5)
-    research_max_response_bytes: int = Field(default=512_000, ge=16_384, le=512_000)
+    # Pages asked for in each search, whole; the best few become the article's sources.
+    research_candidates: int = Field(default=15, ge=1, le=20)
+    research_max_results: int = Field(default=6, ge=1, le=6)
+    research_max_response_bytes: int = Field(default=800_000, ge=16_384, le=1_000_000)
     research_max_context_chars: int = Field(default=24_000, ge=2_000, le=24_000)
-    research_max_excerpt_chars: int = Field(default=4_000, ge=200, le=6_000)
+    research_max_excerpt_chars: int = Field(default=3_200, ge=200, le=6_000)
     research_min_score: float = Field(default=0.3, ge=0, le=1)
     research_recent_days: int = Field(default=30, ge=1, le=90)
 

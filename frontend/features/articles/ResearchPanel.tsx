@@ -9,6 +9,10 @@ function sourceLink(value: string) {
   }
 }
 
+function siteName(href: string) {
+  return new URL(href).hostname.replace(/^www\./, "");
+}
+
 function displayDate(value: string | null | undefined) {
   if (!value) return null;
   const date = new Date(value);
@@ -78,6 +82,7 @@ export default function ResearchPanel({
                   ) : (
                     <span>{source.title || "Source"} (link unavailable)</span>
                   )}
+                  {href ? <p className="poster-hint">{siteName(href)}</p> : null}
                   {published ? (
                     <p className="poster-hint">
                       Reported publication/update (estimated):{" "}

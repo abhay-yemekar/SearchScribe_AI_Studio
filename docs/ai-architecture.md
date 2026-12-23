@@ -73,17 +73,34 @@ Prompts are versioned files in `app/ai/prompts/` rendered with Jinja2 (strict un
   attribution and asks the writer to name evidence gaps instead of filling them
   with unsupported explanations. This is a generation instruction, not a
   deterministic factual validator.
-- With live research configured, `research_planning/v1` classifies reference,
-  reporting, historical or general intent in one call capped at 15 seconds.
-  Unresolved identity/location ambiguity returns `TOPIC_CLARIFICATION_REQUIRED`
-  before searching or persisting a draft. The workspace retains the topic and
-  asks the user to add the missing detail. A planning failure stops clearly.
-- The original query always runs. At most one model-proposed complementary query
-  searches for original evidence, without a topic/provider domain allowlist.
-  The original search uses basic depth; complementary discovery uses explicit
-  advanced depth (up to three Tavily credits total), concurrently within the
-  research deadline. Each response is byte-bounded; results are interleaved,
-  deduplicated and limited to five complete source records in the prompt.
+- With live research configured, `research_planning/v2` plans the searches in one call
+  capped at 15 seconds. It decides the intent (reference, reporting, historical or
+  general), whether the answer depends on a country and which one, which bodies are
+  responsible for the facts, and what readers will ask. The country comes from the topic
+  or, if it names none, from the browser's time zone (`time_zone` in the request); only a
+  name from the search service's own list is used. The planner never sees a writer's story
+  answers, so nothing from them can reach a search. Unresolved ambiguity returns
+  `TOPIC_CLARIFICATION_REQUIRED` before searching or persisting a draft. The workspace
+  retains the topic and asks the user to add the missing detail. A planning failure stops
+  clearly.
+- Up to three searches run at once within the research deadline: the original query, one
+  complementary query, and one limited to the official sites the planner named plus the
+  country's government sites. Regulators and makers rarely reach the first pages of an
+  open search. Each is basic depth and asks for 15 whole pages, one Tavily credit each, so
+  a draft costs at most three. A wrong site name finds nothing and does no harm. This API
+  never opens a result page itself.
+- `ai/passages.py` cleans each page (menus, buttons, images), cuts it into passages of
+  about 750 characters and keeps at most four: those that match the search service's own
+  extract, the topic, and the readers' questions. No AI call is involved.
+- `ai/research.py` ranks the pages by relevance and by how much of the topic and the
+  readers' questions they answer. Being official or about the readers' country adds to
+  that only as far as the page is about the subject. At most six become sources: two
+  places are kept for official sites and two for pages written for readers, one page per
+  site (three for documentation), copies counted once. With four pages about the readers'
+  own country, pages about other countries are left out.
+- The plan and the sources are remembered in the process for six hours (one hour for
+  current topics), so trying a topic again costs no search credits. Partial or failed
+  research is not remembered. Nothing is written to the database.
 - Reporting retains strict UTC publication/update date checks. Reference discovery
   permits older or undated maintained documents, while excluding future dates.
   This improves discovery; it does not certify primary authorship or freshness.
@@ -98,7 +115,7 @@ Prompts are versioned files in `app/ai/prompts/` rendered with Jinja2 (strict un
   failure (timeout, 429, 5xx). Refusals, malformed output and clarification
   decisions never trigger it. Both attempts share the operation deadline, and
   metadata identifies the actual responding model. Default is disabled.
-- Before writing from live evidence, `evidence_review/v1` selects relevant
+- Before writing from live evidence, `evidence_review/v2` selects relevant
   original passages, publisher roles, conflicts and coverage gaps in a call capped
   at 20 seconds. The server assigns passage IDs and copies the original text;
   the model selects IDs instead of retyping or paraphrasing quotes. Unknown,
@@ -106,7 +123,12 @@ Prompts are versioned files in `app/ai/prompts/` rendered with Jinja2 (strict un
   are consolidated; conflicting role assessments are treated as uncertain.
   Official-only tasks exclude material classified as secondary or uncertain from
   both the writer context and saved source list. This is model-assisted source
-  selection, not proof of factual accuracy or publisher authenticity.
+  selection, not proof of factual accuracy or publisher authenticity. If the review
+  itself fails, the draft is written from all the chosen passages; only an official-only
+  task stops, because nothing else tells an official source from one that quotes it.
+- Article prompts v7 and v8 (v5 and v6 plus the readers' country and questions) are the
+  current ones. `ai/citations.py` rewrites `(S4)` and similar marks to `[S4]`, so every
+  mark is counted, shown and removed the same way.
 - `RESEARCH_REVIEWER_PROVIDER` and `RESEARCH_REVIEWER_MODEL` optionally select a
   separate evidence-review model; blank fields reuse the planner. Groq reviewers
   use JSON-object mode with local schema and passage-ownership validation. Article
