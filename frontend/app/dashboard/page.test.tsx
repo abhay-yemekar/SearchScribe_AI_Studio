@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import type { ArticleDetail } from "@/lib/api/schemas";
+import { keepTopic } from "@/lib/kept-topic";
 import { ApiError } from "@/lib/api/errors";
 import DashboardPage from "./page";
 
@@ -185,6 +186,41 @@ describe("workspace unsaved edits", () => {
     await user.click(screen.getByRole("tab", { name: "Post" }));
     await screen.findByRole("button", { name: "Edit post" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("starts with the topic typed on the home page, and uses it only once", async () => {
+    keepTopic("  Methi in pots  ");
+    const { client, unmount } = createView();
+    expect(await screen.findByLabelText("Topic")).toHaveValue("Methi in pots");
+    unmount();
+    createView(client);
+    expect(await screen.findByLabelText("Topic")).toHaveValue("");
+  });
+
+  it("shows the topic form, not the post that was open, for a topic from the home page", async () => {
+    const { client, unmount } = createView();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^original title/i }));
+    await screen.findByRole("button", { name: "Edit post" });
+    unmount();
+    keepTopic("Methi in pots");
+    createView(client);
+    expect(await screen.findByLabelText("Topic")).toHaveValue("Methi in pots");
+    expect(window.location.search).toBe("");
+  });
+
+  it("asks before a topic from the home page replaces unsaved text, and keeps both", async () => {
+    const { client, unmount } = createView();
+    const user = await editArticle();
+    await changeIntroduction(user, " More.");
+    unmount();
+    keepTopic("Methi in pots");
+    createView(client);
+    expect(await screen.findByRole("dialog")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /keep/i }));
+    expect(screen.getByLabelText("Introduction")).toHaveValue(
+      `${original.content.introduction} More.`,
+    );
   });
 
   it("keeps the topic and asks for a missing detail", async () => {

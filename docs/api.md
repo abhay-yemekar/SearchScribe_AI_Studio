@@ -27,6 +27,7 @@ Common codes: `VALIDATION_ERROR` (422), `AUTHENTICATION_REQUIRED` (401), `EMAIL_
 | POST   | `/auth/refresh`                | refresh cookie                      | Rotates the cookie, returns a fresh access token. 401 on expiry/reuse. Own limits.                   |
 | POST   | `/auth/logout`                 | refresh cookie                      | Revokes the session, clears the cookie.                                                              |
 | GET    | `/auth/me`                     | Bearer                              | Current user.                                                                                        |
+| PATCH  | `/auth/me`                     | Bearer                              | Change the name (`{"name"}`, 1 to 100 characters). Returns the user.                                 |
 | GET    | `/auth/password/add/challenge` | Bearer                              | Google-only account: five-minute, one-use identity challenge; sets a dedicated HttpOnly cookie.      |
 | POST   | `/auth/password/add`           | Bearer + dedicated challenge cookie | Body `{credential, password}`. Confirms the already-linked Google identity before adding a password. |
 | POST   | `/auth/password/change`        | Bearer                              | Body `{current_password, password}`. Confirms the current password before changing it.               |
@@ -151,6 +152,10 @@ article generation and rewrite POSTs. Reuse that key only to retrieve the same
 logical action, never for a different topic/style. The accepted key is also
 returned as `X-Generation-Request`. Legacy callers without a key receive a
 server-generated one, but cannot recover a lost response without knowing it.
+
+`GET /generation-requests/allowance` returns `daily_limit`, `left` and `resets_at`: the
+drafts and rewrites this account can still make today. The site-wide limit counts too, so
+`left` can be lower than the account's own remainder.
 
 `GET /generation-requests/{key}` is authenticated and account-scoped. It returns
 `processing`, `completed`, `failed` or `interrupted`, with a result article ID

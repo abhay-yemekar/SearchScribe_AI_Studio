@@ -34,6 +34,7 @@ import {
 } from "@/lib/api/articles";
 import { isApiError } from "@/lib/api/errors";
 import type { ArticleContent, ArticleDetail, Seo } from "@/lib/api/schemas";
+import { forgetTopic, keptTopic } from "@/lib/kept-topic";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
 /** From this width the post and its details are side by side; keep in step with poster.css. */
@@ -108,7 +109,8 @@ export function useWorkspace(session: ReturnType<typeof useSession>) {
   const sharedPending =
     useIsMutating({ mutationKey: ["workspace-action", user!.id] }) > 0;
 
-  const [query, setQuery] = useState("");
+  // A topic typed on the home page before signing up or logging in.
+  const [query, setQuery] = useState(keptTopic);
   const [search, setSearch] = useState("");
   const wide = useMediaQuery(WIDE);
   const {
@@ -404,10 +406,17 @@ export function useWorkspace(session: ReturnType<typeof useSession>) {
   useEffect(() => {
     if (!addressRead.current) {
       addressRead.current = true;
+      const newTopic = keptTopic() !== "";
+      forgetTopic();
+      if (newTopic && selectedId !== null) {
+        // It starts a new post, so show the form and not the post that was open before.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        requestAction(() => setSelectedId(null));
+        return;
+      }
       const wanted = Number(new URLSearchParams(window.location.search).get("article"));
       if (Number.isSafeInteger(wanted) && wanted > 0 && wanted !== selectedId) {
         // The address is an external source, read once when the workspace opens.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         requestAction(() => {
           setSelectedId(wanted);
           setActiveTab("article");

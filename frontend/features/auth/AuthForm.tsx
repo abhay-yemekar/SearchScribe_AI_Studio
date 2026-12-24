@@ -46,9 +46,12 @@ function SessionCheck() {
 export default function AuthForm({
   initialMode = "login",
   sessionPending = false,
+  topic = "",
 }: {
   initialMode?: "login" | "signup";
   sessionPending?: boolean;
+  /** Typed on the home page; it is waiting in the workspace. */
+  topic?: string;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "signup">(initialMode);
@@ -98,6 +101,11 @@ export default function AuthForm({
       back={{ href: "/", label: "Back to SearchScribe" }}
       title={isSignup ? "Create account" : "Back to work"}
     >
+      {topic ? (
+        <p className="poster-note mb-4 wrap-anywhere">
+          We kept your topic: <strong>{topic}</strong>
+        </p>
+      ) : null}
       {sessionPending ? (
         <SessionCheck />
       ) : unreachable ? (

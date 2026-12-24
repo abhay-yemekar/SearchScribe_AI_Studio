@@ -24,6 +24,21 @@ class OperationOut(BaseModel):
     deadline_at: str
 
 
+class AllowanceOut(BaseModel):
+    daily_limit: int
+    left: int
+    resets_at: str
+
+
+@router.get("/allowance", response_model=AllowanceOut,
+            summary="Drafts and rewrites left today")
+def get_allowance(
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
+) -> AllowanceOut:
+    limit, left, resets_at = OperationService(db).allowance(current_user.id)
+    return AllowanceOut(daily_limit=limit, left=left, resets_at=resets_at.isoformat() + "Z")
+
+
 @router.get("/{request_key}", response_model=OperationOut)
 def get_operation(
     request_key: str = Path(pattern=r"^[A-Za-z0-9_-]{16,64}$"),

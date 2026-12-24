@@ -23,6 +23,7 @@ from ...schemas.auth import (
     SecurityTokenRequest,
     SignupRequest,
     TokenOut,
+    UpdateProfileRequest,
     UserOut,
 )
 from ...services.account_passwords import AccountPasswordService
@@ -34,7 +35,7 @@ from ...services.account_recovery import (
 )
 from ...services.auth_service import AuthService, SessionTokens
 from ...services.google_auth import google_user, new_challenge, verify_google
-from ..deps import get_current_user
+from ..deps import get_current_user, user_rate_limit
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -218,6 +219,21 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)) 
     summary="Current authenticated user",
 )
 def me(current_user: User = Depends(get_current_user)) -> UserOut:
+    return UserOut.model_validate(current_user)
+
+
+@router.patch(
+    "/me",
+    response_model=UserOut,
+    summary="Change the signed-in user's name",
+    dependencies=[user_rate_limit("profile", settings.rate_limit_saves_per_minute)],
+)
+def update_me(
+    payload: UpdateProfileRequest, db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> UserOut:
+    current_user.name = payload.name
+    db.commit()
     return UserOut.model_validate(current_user)
 
 

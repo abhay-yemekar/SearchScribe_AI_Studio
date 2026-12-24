@@ -39,32 +39,23 @@ test("website and workspace navigation preserves the signed-in session", async (
     .click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(
-    page.getByRole("heading", { name: "Your account", exact: true }),
+    page.getByRole("heading", { name: "Navigation Tester", exact: true }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Website", exact: true }).click();
-  await page
-    .getByRole("link", { name: /open workspace/i })
-    .first()
-    .click();
+  await page.getByRole("link", { name: "SearchScribe home", exact: true }).click();
+  await page.getByRole("link", { name: "Your posts", exact: true }).click();
   await expect(page.getByText("Hi, Navigation Tester")).toBeVisible();
 
   await page.getByRole("link", { name: "Account", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Your account", exact: true }),
+    page.getByRole("heading", { name: "Navigation Tester", exact: true }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Website", exact: true }).click();
-  await page
-    .getByRole("link", { name: /open workspace/i })
-    .first()
-    .click();
+  await page.getByRole("link", { name: "SearchScribe home", exact: true }).click();
+  await page.getByRole("link", { name: "Your posts", exact: true }).click();
   await expect(page.getByText("Hi, Navigation Tester")).toBeVisible();
 
   await page.getByRole("link", { name: "SearchScribe home", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
-  await page
-    .getByRole("link", { name: /open workspace/i })
-    .first()
-    .click();
+  await page.getByRole("link", { name: "Your posts", exact: true }).click();
   await page.getByRole("button", { name: "Log out", exact: true }).click();
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login$/);

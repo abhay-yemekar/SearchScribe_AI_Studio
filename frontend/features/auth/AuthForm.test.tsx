@@ -50,6 +50,16 @@ describe("AuthForm", () => {
     await screen.findByText(/Google login isn't available here/);
   });
 
+  it("shows the topic that is waiting in the workspace, and nothing without one", async () => {
+    const { rerender } = render(<AuthForm initialMode="signup" topic="Methi in pots" />);
+    expect(screen.getByText("Methi in pots").parentElement).toHaveTextContent(
+      "We kept your topic: Methi in pots",
+    );
+    rerender(<AuthForm initialMode="signup" />);
+    expect(screen.queryByText(/We kept your topic/)).not.toBeInTheDocument();
+    await screen.findByText(/Google login isn't available here/);
+  });
+
   it("says the service is down instead of offering password login", async () => {
     mocks.apiFetch.mockRejectedValueOnce(gatewayError);
     render(<AuthForm />);

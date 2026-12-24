@@ -55,6 +55,11 @@ test("login recovery and account verification preserve linked Google sign-in", a
   await page.route("**/api/v1/auth/connections", (route) =>
     route.fulfill({ json: { password: true, google: true } }),
   );
+  await page.route("**/api/v1/generation-requests/allowance", (route) =>
+    route.fulfill({
+      json: { daily_limit: 3, left: 3, resets_at: "2026-10-10T00:00:00Z" },
+    }),
+  );
   await page.route("**/api/v1/auth/me", (route) => {
     return route.fulfill({
       json: {
@@ -99,7 +104,7 @@ test("login recovery and account verification preserve linked Google sign-in", a
     page.getByRole("link", { name: "Have a code from an older email?" }),
   ).toHaveAttribute("href", "/verify-email");
   emailVerified = true;
-  await page.getByRole("button", { name: "Refresh verification status" }).click();
+  await page.getByRole("button", { name: "I've opened the link" }).click();
   await expect(page.getByText("Email verified", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Resend verification email" }),

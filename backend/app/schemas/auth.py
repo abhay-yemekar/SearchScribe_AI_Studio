@@ -28,10 +28,20 @@ class SignupRequest(BaseModel):
     @field_validator("name")
     @classmethod
     def strip_name(cls, value: str) -> str:
-        value = value.strip()
+        # One line, whatever was pasted; PostgreSQL text can't hold a NUL.
+        value = " ".join(value.replace("\x00", " ").split())
         if not value:
             raise ValueError("Name cannot be blank")
         return value
+
+
+class UpdateProfileRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, value: str) -> str:
+        return SignupRequest.strip_name(value)
 
 
 class LoginRequest(BaseModel):
