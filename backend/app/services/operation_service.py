@@ -10,7 +10,7 @@ import hashlib
 import json
 import re
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 from sqlalchemy import delete, select, update
@@ -98,6 +98,21 @@ class OperationService:
             self.db.commit()
             self.db.refresh(operation)
         return operation
+
+    def allowance(self, user_id: int) -> tuple[int, int, datetime]:
+        """Drafts and rewrites a day, how many are left, and when the count starts again.
+
+        The whole site shares a second limit, so a person can have fewer left than their own.
+        """
+        start = utc_now().replace(hour=0, minute=0, second=0, microsecond=0)
+        own, shared = f"{start.date()}:user:{user_id}", f"{start.date()}:global"
+        used = {row.key: row.count for row in self.db.scalars(
+            select(GenerationBudget).where(GenerationBudget.key.in_([own, shared]))
+        )}
+        limit = settings.generation_daily_user_limit
+        left = min(limit - used.get(own, 0),
+                   settings.generation_daily_global_limit - used.get(shared, 0))
+        return limit, max(0, left), start + timedelta(days=1)
 
     def reserve(
         self, user_id: int, key: str | None, kind: str, payload: dict[str, object],

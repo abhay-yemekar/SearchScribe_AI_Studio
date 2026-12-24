@@ -51,10 +51,8 @@ for (const viewport of [
       name: "Change password",
       exact: true,
     });
+    await page.getByRole("button", { name: "Change password form", exact: true }).click();
     await expect(passwordSection).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "Website", exact: true }),
-    ).toHaveAttribute("href", "/");
     const dimensions = await page.evaluate(() => ({
       width: window.innerWidth,
       content: document.documentElement.scrollWidth,

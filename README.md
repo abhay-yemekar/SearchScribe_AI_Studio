@@ -5,7 +5,7 @@
   <img src="frontend/public/brand/logo-wordmark-dark.svg" width="260" alt="SearchScribe AI">
 </picture>
 
-**Start with a thought. Leave with a draft.**
+**Write it. Check it. Post it.**
 
 An open-source writing studio with web research, editable articles and SEO,
 version history, and HTML or Markdown export.
@@ -42,27 +42,16 @@ available alongside the configured Google sign-in integration.
 
 ## A look inside
 
-![The current SearchScribe homepage](screenshots/studio-home-4k.png)
+![The SearchScribe home page](screenshots/studio-home.png)
 
-An editorial website that introduces the product before sign-in. Original artwork,
-responsive layouts, keyboard controls, and motion that respects reduced-motion settings.
+The home page asks for a topic straight away. It waits in the workspace while you sign up
+or log in, and is never part of an address.
 
-![The article workspace with a credited cover photo](screenshots/studio-workspace-4k.png)
+![A post in the workspace, with its sources beside it](screenshots/studio-workspace.png)
 
-The article stays first. SEO, HTML preview, photos, sources, and versions have
-their own tabs. This screenshot uses a synthetic **Demo Writer** account and a
-local stack without web research, so the draft is marked Unresearched; the
-article text was written for the demo. Cover photo: "Closeup of old books in the
-library" by Shixart1985, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/),
-via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Closeup_of_old_books_in_the_library.jpg).
-
-![A real walkthrough of the article, SEO, preview, sources and version tabs](screenshots/studio-workflow.gif)
-
-Recorded from the working local interface, using deterministic mock content.
-This is a product walkthrough, not a recording of live AI writing. Static
-alternatives: [homepage](screenshots/studio-home-4k.png),
-[workspace](screenshots/studio-workspace-4k.png), and
-[editorial artwork](screenshots/studio-editorial-4k.png).
+The post stays in view, with its sources, SEO, photos, versions and preview beside it, or
+in tabs on a phone. This is a real, unedited draft: written on a local stack on
+23 December 2026 by `openai/gpt-oss-120b` on Groq, with live web research.
 
 ## Beta status
 

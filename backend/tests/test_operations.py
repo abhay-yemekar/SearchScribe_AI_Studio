@@ -260,3 +260,40 @@ def test_expired_operation_cannot_commit_an_article_without_a_matching_result(db
         complete_operation(db_session, article.id, 1)
     db_session.rollback()
     assert db_session.scalar(select(func.count()).select_from(Article)) == 0
+
+
+# --- drafts left today -----------------------------------------------------------------
+
+
+def _allowance(client, headers):
+    response = client.get("/api/v1/generation-requests/allowance", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_allowance_counts_this_writers_requests_only(client, monkeypatch):
+    monkeypatch.setattr(settings, "generation_daily_user_limit", 3)
+    headers = _headers(client)
+    fresh = _allowance(client, headers)
+    assert (fresh["daily_limit"], fresh["left"]) == (3, 3)
+    midnight = utc_now().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    assert fresh["resets_at"] == midnight.isoformat() + "Z"
+    assert _generate(client, headers).status_code == 201
+    assert _allowance(client, headers)["left"] == 2
+    assert _allowance(client, _headers(client, email="other@example.com"))["left"] == 3
+
+
+def test_allowance_never_promises_more_than_the_site_has(client, monkeypatch):
+    monkeypatch.setattr(settings, "generation_daily_user_limit", 3)
+    monkeypatch.setattr(settings, "generation_daily_global_limit", 2)
+    headers = _headers(client)
+    assert _allowance(client, headers)["left"] == 2
+    assert _generate(client, headers).status_code == 201
+    monkeypatch.setattr(settings, "generation_daily_global_limit", 1)
+    assert _allowance(client, headers) | {"resets_at": ""} == {
+        "daily_limit": 3, "left": 0, "resets_at": "",
+    }
+
+
+def test_allowance_needs_a_session(client):
+    assert client.get("/api/v1/generation-requests/allowance").status_code == 401

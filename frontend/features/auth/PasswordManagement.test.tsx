@@ -62,7 +62,7 @@ async function fillNew(
 
 it("validates password confirmation before allowing fresh Google authorization", async () => {
   const { interaction } = mount(false);
-  expect(screen.getByText(/it has no password yet/)).toBeVisible();
+  expect(screen.getByText(/confirm the same Google account/)).toBeVisible();
   expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
   await fillNew(interaction, "Different123");
   await interaction.click(screen.getByRole("button", { name: "Continue with Google" }));
@@ -83,7 +83,7 @@ it("adds a password with fresh Google proof, clears private state, and keeps Goo
     expect(addPassword).toHaveBeenCalledWith("fresh-google-proof", "NewPassword123"),
   );
   expect(onComplete).toHaveBeenCalledWith(
-    expect.stringContaining("Google sign-in is still available"),
+    expect.stringContaining("or with Google as before"),
   );
   expect(getSnapshot()).toBeNull();
   expect(queryClient.getQueryData(["articles"])).toBeUndefined();
@@ -108,19 +108,15 @@ it("invalidates an abandoned Google step when the chosen password is edited", as
 
 it("changes a password and only reveals passwords entered in the form", async () => {
   const { interaction, queryClient, onComplete } = mount();
-  expect(screen.getByText(/current password cannot be viewed/)).toBeVisible();
   await interaction.type(screen.getByLabelText("Current password"), "OldPassword123");
   await fillNew(interaction);
-  await interaction.click(screen.getByRole("button", { name: "Show entered passwords" }));
+  await interaction.click(screen.getAllByRole("button", { name: "Show password" })[0]);
   expect(screen.getByLabelText("Current password")).toHaveAttribute("type", "text");
-  expect(screen.getByRole("button", { name: "Hide entered passwords" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  expect(screen.getByLabelText("New password")).toHaveAttribute("type", "password");
   await interaction.click(screen.getByRole("button", { name: "Change password" }));
   expect(changePassword).toHaveBeenCalledWith("OldPassword123", "NewPassword123");
   expect(onComplete).toHaveBeenCalledWith(
-    "Password updated. Sign in again with your new password.",
+    "Your password is changed. Log in with the new one.",
   );
   expect(getSnapshot()).toBeNull();
   expect(queryClient.getQueryData(["articles"])).toBeUndefined();
@@ -224,7 +220,7 @@ it("offers a sign-in route for an expired session without pretending a password 
   await fillNew(interaction);
   await interaction.click(screen.getByRole("button", { name: "Change password" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("session expired");
-  expect(screen.getByRole("link", { name: "Sign in again" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Log in again" })).toHaveAttribute(
     "href",
     "/login",
   );

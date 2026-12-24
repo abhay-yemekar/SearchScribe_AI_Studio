@@ -10,12 +10,8 @@ import { addPassword, changePassword, passwordAddChallenge } from "@/lib/api/aut
 import { clearAccessToken } from "@/lib/auth/token-store";
 import { isApiError } from "@/lib/api/errors";
 import GoogleSignIn from "./GoogleSignIn";
+import PasswordInput from "@/components/poster/PasswordInput";
 import { strongPasswordSchema } from "./password-schema";
-import {
-  recoveryButtonClass,
-  recoveryInputClass,
-  recoveryLinkClass,
-} from "./RecoveryShell";
 
 const passwordSchema = z
   .object({
@@ -40,16 +36,16 @@ function passwordError(error: unknown, adding: boolean) {
     if (error.status === 429)
       return "Too many attempts. Wait a few minutes and try again.";
     if (error.status === 401)
-      return "Your session expired. Sign in again before updating your password.";
+      return "Your session expired. Log in again before changing your password.";
     if (error.status === 422) return "Check the password requirements and try again.";
     if (error.status === 409)
-      return "Your sign-in methods changed. Reload your account page before continuing.";
+      return "How you log in has changed. Reload this page before continuing.";
     if (error.status === 400 || error.status === 403)
       return adding
         ? "Google verification failed. Select the Google account already linked to SearchScribe and try again."
         : "Your current password was not accepted. Check it and try again.";
   }
-  return "Could not update your password. Check your connection and try again.";
+  return "We couldn't change your password. Check your connection and try again.";
 }
 
 export default function PasswordManagement({
@@ -62,7 +58,6 @@ export default function PasswordManagement({
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [showPasswords, setShowPasswords] = useState(false);
   const [googleStep, setGoogleStep] = useState(false);
   const active = useRef(false);
   const submitting = useRef(false);
@@ -101,8 +96,8 @@ export default function PasswordManagement({
       else if (credential) await addPassword(credential, values.password);
       else return;
       const message = hasPassword
-        ? "Password updated. Sign in again with your new password."
-        : "Password added. Sign in again with your new password. Google sign-in is still available.";
+        ? "Your password is changed. Log in with the new one."
+        : "Your password is added. Log in with it, or with Google as before.";
       preparedPassword.current = null;
       form.reset();
       // Mark completion before clearing the token so the protected page keeps
@@ -138,167 +133,112 @@ export default function PasswordManagement({
     }
   }
 
-  return (
-    <section
-      aria-labelledby="password-heading"
-      className="mt-7 border-b border-stone-300 pb-7"
-    >
-      <h2 id="password-heading" className="text-xl">
-        {hasPassword ? "Change password" : "Add a password"}
-      </h2>
-      <p className="my-4 text-sm leading-relaxed text-slate-600">
-        {hasPassword
-          ? "Your current password cannot be viewed. Enter it below to choose a new one. This signs you out on all devices."
-          : "You created this account with Google, so it has no password yet. Choose one, then confirm the same Google account. Your articles and Google sign-in stay available."}
+  const { errors } = form.formState;
+  const field = (name: keyof PasswordValues, id: string, help?: string) => ({
+    id,
+    disabled: busy,
+    "aria-invalid": !!errors[name],
+    "aria-describedby":
+      [help, errors[name] ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined,
+    ...form.register(name),
+  });
+  const problem = (name: keyof PasswordValues, id: string) =>
+    errors[name] ? (
+      <p id={`${id}-error`} role="alert" className="poster-error">
+        {errors[name].message}
       </p>
+    ) : null;
+
+  return (
+    <section aria-labelledby="password-heading" className="pt-5">
+      <h4 id="password-heading" className="poster-heading">
+        {hasPassword ? "Change password" : "Add a password"}
+      </h4>
       <form
         method="post"
         noValidate
         onSubmit={(event) => void form.handleSubmit(submit)(event)}
-        className="space-y-4"
+        onChange={editPasswords}
+        className="account-form"
       >
-        {hasPassword && (
+        {hasPassword ? null : (
+          <p>
+            Choose a password, then confirm the same Google account. Your posts and Google
+            login stay as they are.
+          </p>
+        )}
+        {hasPassword ? (
           <div>
-            <label htmlFor="account-current-password" className="mb-1 block text-sm">
+            <label htmlFor="account-current-password" className="poster-label">
               Current password
             </label>
-            <input
-              id="account-current-password"
-              type={showPasswords ? "text" : "password"}
+            <PasswordInput
               autoComplete="current-password"
-              className={recoveryInputClass}
-              disabled={busy}
-              aria-invalid={!!form.formState.errors.currentPassword}
-              aria-describedby={
-                form.formState.errors.currentPassword
-                  ? "account-current-password-error"
-                  : undefined
-              }
-              {...form.register("currentPassword")}
-              onChange={(event) => {
-                void form.register("currentPassword").onChange(event);
-                editPasswords();
-              }}
+              {...field("currentPassword", "account-current-password")}
             />
-            {form.formState.errors.currentPassword && (
-              <p
-                id="account-current-password-error"
-                role="alert"
-                className="mt-1 text-sm text-rose-700"
-              >
-                {form.formState.errors.currentPassword.message}
-              </p>
-            )}
+            {problem("currentPassword", "account-current-password")}
           </div>
-        )}
+        ) : null}
         <div>
-          <label htmlFor="account-new-password" className="mb-1 block text-sm">
+          <label htmlFor="account-new-password" className="poster-label">
             New password
           </label>
-          <input
-            id="account-new-password"
-            type={showPasswords ? "text" : "password"}
+          <PasswordInput
             autoComplete="new-password"
-            className={recoveryInputClass}
-            disabled={busy}
-            aria-invalid={!!form.formState.errors.password}
-            aria-describedby={`account-password-help${form.formState.errors.password ? " account-new-password-error" : ""}`}
-            {...form.register("password")}
-              onChange={(event) => {
-                void form.register("password").onChange(event);
-                editPasswords();
-              }}
+            {...field("password", "account-new-password", "account-password-help")}
           />
-          <p id="account-password-help" className="mt-2 text-xs text-slate-600">
-            Use 8–128 characters, including a letter and a digit.
+          <p id="account-password-help" className="poster-hint">
+            8 to 128 characters, with at least one letter and one digit.
           </p>
-          {form.formState.errors.password && (
-            <p
-              id="account-new-password-error"
-              role="alert"
-              className="mt-1 text-sm text-rose-700"
-            >
-              {form.formState.errors.password.message}
-            </p>
-          )}
+          {problem("password", "account-new-password")}
         </div>
         <div>
-          <label htmlFor="account-confirm-password" className="mb-1 block text-sm">
+          <label htmlFor="account-confirm-password" className="poster-label">
             Confirm new password
           </label>
-          <input
-            id="account-confirm-password"
-            type={showPasswords ? "text" : "password"}
+          <PasswordInput
             autoComplete="new-password"
-            className={recoveryInputClass}
-            disabled={busy}
-            aria-invalid={!!form.formState.errors.confirmPassword}
-            aria-describedby={
-              form.formState.errors.confirmPassword
-                ? "account-confirm-password-error"
-                : undefined
-            }
-            {...form.register("confirmPassword")}
-              onChange={(event) => {
-                void form.register("confirmPassword").onChange(event);
-                editPasswords();
-              }}
+            {...field("confirmPassword", "account-confirm-password")}
           />
-          {form.formState.errors.confirmPassword && (
-            <p
-              id="account-confirm-password-error"
-              role="alert"
-              className="mt-1 text-sm text-rose-700"
-            >
-              {form.formState.errors.confirmPassword.message}
-            </p>
-          )}
+          {problem("confirmPassword", "account-confirm-password")}
         </div>
-        <button
-          type="button"
-          aria-pressed={showPasswords}
-          onClick={() => setShowPasswords(!showPasswords)}
-          className={`text-sm ${recoveryLinkClass}`}
-        >
-          {showPasswords ? "Hide entered passwords" : "Show entered passwords"}
-        </button>
-        {error && (
-          <p role="alert" className="text-sm text-rose-700">
+        {error ? (
+          <p role="alert" className="poster-note is-problem">
             {error}
           </p>
-        )}
-        {error?.startsWith("Your session expired") && (
-          <Link href="/login" className={`block text-sm ${recoveryLinkClass}`}>
-            Sign in again
+        ) : null}
+        {error?.startsWith("Your session expired") ? (
+          <Link href="/login" className="poster-link w-fit">
+            Log in again
           </Link>
-        )}
-        {!googleStep && (
-          <button type="submit" disabled={busy} className={recoveryButtonClass}>
+        ) : null}
+        {googleStep ? null : (
+          <button type="submit" disabled={busy} className="poster-button">
             {busy
-              ? "Updating password…"
+              ? "Changing password…"
               : hasPassword
                 ? "Change password"
                 : "Continue with Google"}
           </button>
         )}
-        {hasPassword && (
-          <Link href="/forgot-password" className={`block text-sm ${recoveryLinkClass}`}>
+        {hasPassword ? (
+          <Link href="/forgot-password" className="poster-link w-fit">
             Forgot your current password?
           </Link>
-        )}
+        ) : null}
       </form>
-      {googleStep && (
-        <div className="mt-5 border-t border-stone-200 pt-4">
-          <p className="text-sm leading-relaxed">
-            Confirm your linked Google account to add this password. This signs you out on
-            all devices.
+      {googleStep ? (
+        <div className="account-form">
+          <p>
+            Confirm your Google account to add this password. You will be logged out on
+            every device.
           </p>
           <GoogleSignIn
             challengeLoader={passwordAddChallenge}
             showUnavailableMessage
-            unavailableMessage="Google verification is unavailable on this instance. Continue using Google sign-in; your account has not changed."
-            failureMessage="Google verification could not load. Retry the Google connection. Your account has not changed."
-            verificationLabel="Confirming Google and adding password…"
+            unavailableMessage="Google can't be checked here, so nothing changed. Keep logging in with Google."
+            failureMessage="Google didn't load, so nothing changed. Try again in a moment."
+            verificationLabel="Confirming Google and adding your password…"
             onError={setError}
             onCredential={async (credential) => {
               const password = preparedPassword.current;
@@ -306,13 +246,9 @@ export default function PasswordManagement({
               await mutate({ ...form.getValues(), password }, credential);
             }}
           />
-          {busy && (
-            <p role="status" className="text-sm">
-              Adding password…
-            </p>
-          )}
+          {busy ? <p role="status">Adding your password…</p> : null}
         </div>
-      )}
+      ) : null}
     </section>
   );
 }

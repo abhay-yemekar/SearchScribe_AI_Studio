@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from conftest import TEST_PASSWORD, register_user
 from fastapi.testclient import TestClient
 
@@ -123,3 +124,32 @@ def test_auth_rate_limit_blocks_brute_force(client: TestClient) -> None:
 
     assert 429 in statuses
     assert statuses[-1] == 429
+
+
+@pytest.mark.parametrize("typed,saved", [
+    ("Asha Kulkarni", "Asha Kulkarni"),
+    ("  Asha \n\t Kulkarni\x00 ", "Asha Kulkarni"),
+    ("आशा कुलकर्णी", "आशा कुलकर्णी"),
+])
+def test_a_writer_can_change_their_name(client: TestClient, typed: str, saved: str) -> None:
+    headers = auth_headers(register_user(client)["access_token"])
+    response = client.patch("/api/v1/auth/me", json={"name": typed}, headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json()["name"] == saved
+    assert client.get("/api/v1/auth/me", headers=headers).json()["name"] == saved
+
+
+@pytest.mark.parametrize("name", ["", "   ", "\x00", "x" * 101])
+def test_an_empty_or_oversized_name_is_refused(client: TestClient, name: str) -> None:
+    headers = auth_headers(register_user(client)["access_token"])
+    assert client.patch("/api/v1/auth/me", json={"name": name}, headers=headers).status_code == 422
+    assert client.get("/api/v1/auth/me", headers=headers).json()["name"] == "Test User"
+
+
+def test_only_the_name_can_be_changed_and_only_when_signed_in(client: TestClient) -> None:
+    headers = auth_headers(register_user(client)["access_token"])
+    changed = client.patch("/api/v1/auth/me", headers=headers, json={
+        "name": "Asha", "email": "someone@else.com", "email_verified": True,
+    }).json()
+    assert (changed["email"], changed["email_verified"]) == ("user@example.com", False)
+    assert client.patch("/api/v1/auth/me", json={"name": "Asha"}).status_code == 401

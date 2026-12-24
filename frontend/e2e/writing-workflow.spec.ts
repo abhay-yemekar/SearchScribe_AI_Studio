@@ -385,7 +385,7 @@ for (const viewport of [
       .click();
     await expect(page).toHaveURL(/\/$/);
     await expect(
-      page.getByRole("heading", { name: /start with a thought/i }),
+      page.getByRole("heading", { name: /write it\. check it/i }),
     ).toBeVisible();
   });
 }
@@ -393,7 +393,7 @@ for (const viewport of [
 test("browser Back and Forward retain the active in-memory draft", async ({ page }) => {
   const original = await createDraft(page, "history");
   await page.goto("/");
-  await page.getByRole("link", { name: "Open workspace", exact: true }).first().click();
+  await page.getByRole("link", { name: "Your posts", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await openPost(page, original.query);
   await page.getByRole("button", { name: "Edit post", exact: true }).click();
@@ -406,9 +406,7 @@ test("browser Back and Forward retain the active in-memory draft", async ({ page
     page.getByRole("status").filter({ hasText: /^Unsaved changes$/ }),
   ).toBeVisible();
   await page.goBack();
-  await expect(
-    page.getByRole("heading", { name: /start with a thought/i }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: /write it\. check it/i })).toBeVisible();
   await page.goForward();
   await expect(page).toHaveURL(/\/dashboard\?article=\d+$/);
   await expect(

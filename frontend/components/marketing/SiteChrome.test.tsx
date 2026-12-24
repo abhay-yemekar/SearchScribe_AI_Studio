@@ -2,7 +2,6 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import SiteChrome from "./SiteChrome";
-import { RewriteShowcase, StudioStory } from "./StudioScenes";
 
 const session = vi.hoisted(() => ({ user: null as null | { name: string } }));
 vi.mock("@/features/auth/useSession", () => ({ useSession: () => session }));
@@ -53,12 +52,7 @@ test("theme toggle works when browser storage cannot be written", () => {
 });
 
 test("public controls wait for hydration and respond to their first enabled click", () => {
-  const content = (
-    <SiteChrome>
-      <StudioStory />
-      <RewriteShowcase />
-    </SiteChrome>
-  );
+  const content = <SiteChrome>Features</SiteChrome>;
   const server = document.createElement("div");
   server.innerHTML = renderToString(content);
   document.body.append(server);
@@ -66,8 +60,6 @@ test("public controls wait for hydration and respond to their first enabled clic
     const initial = within(server);
     expect(initial.getByRole("button", { name: "Open navigation" })).toBeDisabled();
     expect(initial.getByRole("button", { name: "Use dark theme" })).toBeDisabled();
-    expect(initial.getByRole("button", { name: /04\s*SEO/ })).toBeDisabled();
-    expect(initial.getByRole("tab", { name: "Casual" })).toBeDisabled();
     expect(initial.getAllByRole("link", { name: "Start writing" })[0]).toHaveAttribute(
       "href",
       "/login?mode=signup",
@@ -81,8 +73,4 @@ test("public controls wait for hydration and respond to their first enabled clic
   expect(menu).toBeEnabled();
   fireEvent.click(menu);
   expect(screen.getByRole("navigation", { name: "Mobile navigation" })).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: /04\s*SEO/ }));
-  expect(screen.getByText("A first look at Kerala")).toBeVisible();
-  fireEvent.click(screen.getByRole("tab", { name: "Casual" }));
-  expect(screen.getByRole("tabpanel")).toHaveTextContent("slowing down");
 });

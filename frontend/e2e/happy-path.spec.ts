@@ -13,7 +13,7 @@ test.describe("SearchScribe happy path (mock AI provider)", () => {
     // --- Landing / signup ---
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: /start with a thought/i }),
+      page.getByRole("heading", { name: /write it\. check it/i }),
     ).toBeVisible();
     await page
       .getByRole("link", { name: /start writing/i })
@@ -89,11 +89,11 @@ test.describe("SearchScribe happy path (mock AI provider)", () => {
 
     // --- Logout ---
     await page.getByRole("button", { name: "Log out", exact: true }).click();
-    await expect(
-      page.getByRole("heading", { name: /start with a thought/i }),
-    ).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(page.getByRole("heading", { name: /write it\. check it/i })).toBeVisible(
+      {
+        timeout: 15_000,
+      },
+    );
 
     // Dashboard is protected after logout.
     await page.goto("/dashboard");

@@ -8,6 +8,7 @@ import HowItWorksPage from "./how-it-works/page";
 import PrivacyPage from "./privacy/page";
 import { AVAILABLE, NEXT } from "@/lib/feature-status";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/features/auth/useSession", () => ({ useSession: () => ({ user: null }) }));
 
 function text(page: () => React.ReactNode): string {
@@ -57,9 +58,9 @@ describe("public pages describe what is shipped", () => {
     const features = text(FeaturesPage);
     for (const feature of [...AVAILABLE, ...NEXT])
       expect(features).toContain(feature.name);
-    const home = text(HomePage);
-    expect(home).toMatch(/Photos you can credit.*Available/);
-    for (const feature of NEXT) expect(home).toContain(feature.name);
+    const [today, next] = text(HomePage).split("Works today")[1].split("Coming next");
+    for (const feature of AVAILABLE) expect(today).toContain(feature.name);
+    for (const feature of NEXT) expect(next).toContain(feature.name);
   });
 
   it("names the services that actually handle email and photos", () => {

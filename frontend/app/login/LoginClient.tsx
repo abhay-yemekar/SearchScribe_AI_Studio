@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import AuthForm from "@/features/auth/AuthForm";
 import { useSession } from "@/features/auth/useSession";
 import { Spinner } from "@/components/shared/States";
+import { keptTopic } from "@/lib/kept-topic";
+
+const neverChanges = () => () => {};
 
 export default function LoginClient({
   initialMode,
@@ -13,6 +16,7 @@ export default function LoginClient({
 }) {
   const router = useRouter();
   const { token, bootstrapping } = useSession();
+  const topic = useSyncExternalStore(neverChanges, keptTopic, () => "");
 
   useEffect(() => {
     if (!bootstrapping && token) router.replace("/dashboard");
@@ -25,5 +29,7 @@ export default function LoginClient({
       </div>
     );
   }
-  return <AuthForm initialMode={initialMode} sessionPending={bootstrapping} />;
+  return (
+    <AuthForm initialMode={initialMode} sessionPending={bootstrapping} topic={topic} />
+  );
 }

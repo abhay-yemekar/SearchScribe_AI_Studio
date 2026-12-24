@@ -1,12 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
-import path from "node:path";
+
+const noSidewaysScroll = () => document.documentElement.scrollWidth <= innerWidth;
 
 test("public controls wait for hydration and work on their first enabled click", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
   let releaseScripts!: () => void;
   const scriptsReady = new Promise<void>((resolve) => {
     releaseScripts = resolve;
@@ -15,15 +14,11 @@ test("public controls wait for hydration and work on their first enabled click",
     await scriptsReady;
     await route.continue();
   });
-  await page.goto("/", { waitUntil: "commit" });
+  await page.goto("/features", { waitUntil: "commit" });
   const menu = page.getByRole("button", { name: "Open navigation", exact: true });
-  const seo = page.getByRole("button", { name: /04 SEO/ });
-  const casual = page.getByRole("tab", { name: "Casual", exact: true });
   try {
     await expect(menu).toBeDisabled();
     await expect(page.getByRole("button", { name: "Use dark theme" })).toBeDisabled();
-    await expect(seo).toBeDisabled();
-    await expect(casual).toBeDisabled();
     await expect(
       page.getByRole("link", { name: "Start writing", exact: true }).first(),
     ).toHaveAttribute("href", "/login?mode=signup");
@@ -33,131 +28,94 @@ test("public controls wait for hydration and work on their first enabled click",
   await menu.click();
   await expect(page.getByRole("navigation", { name: "Mobile navigation" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await seo.click();
-  await expect(page.locator(".story-seo")).toContainText("A first look at Kerala");
-  await casual.click();
-  await expect(page.getByRole("tabpanel")).toContainText("slowing down");
+  await expect(menu).toBeFocused();
 });
 
-test("public website works on mobile with reduced motion and keyboard controls", async ({
+test("the home page works before its scripts load, and keeps the topic out of the address", async ({
+  page,
+}) => {
+  let releaseScripts!: () => void;
+  const scriptsReady = new Promise<void>((resolve) => {
+    releaseScripts = resolve;
+  });
+  await page.route(/\/_next\/static\/.*\.js(?:\?.*)?$/, async (route) => {
+    await scriptsReady;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await page.getByLabel("What's your next post about?").fill("A private topic");
+  await page.getByRole("button", { name: "Start writing", exact: true }).click();
+  await expect(page).toHaveURL(/\/login\?mode=signup$/);
+  releaseScripts();
+  await expect(page.getByRole("heading", { name: "Create account" })).toBeVisible();
+});
+
+test("a topic typed on the home page waits in the workspace after signing up", async ({
+  page,
+}) => {
+  const addresses: string[] = [];
+  page.on("framenavigated", (frame) => addresses.push(frame.url()));
+  await page.goto("/");
+  await page.getByLabel("What's your next post about?").fill("Methi in pots");
+  await page.getByRole("button", { name: "Start writing", exact: true }).click();
+  await expect(page.getByText("We kept your topic: Methi in pots")).toBeVisible();
+  await page.getByLabel("Name").fill("Topic Tester");
+  await page.getByLabel("Email").fill(`topic-${Date.now()}@test.dev`);
+  await page.getByLabel("Password", { exact: true }).fill("e2e-password-1");
+  await page.getByRole("button", { name: /^Sign up$/ }).click();
+  const topic = page.getByLabel("Topic", { exact: true });
+  await expect(topic).toHaveValue("Methi in pots");
+  await page.reload();
+  await expect(topic).toHaveValue("");
+  expect(addresses.filter((address) => /methi/i.test(address))).toEqual([]);
+});
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 1366, height: 768 },
+]) {
+  test(`the home page asks for a topic on the first screen at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Write it. Check it. Post it.",
+    );
+    await expect(
+      page.getByRole("button", { name: "Start writing", exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText("SearchScribe", { exact: false }).first()).toBeVisible();
+    expect(await page.evaluate(noSidewaysScroll)).toBe(true);
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/#main-content$/);
+  });
+}
+
+test("public pages fit a phone, and their menu and theme work by keyboard", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Start with");
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-  ).toBe(true);
-  await page.getByRole("button", { name: "Open navigation", exact: true }).click();
-  await expect(page.getByRole("navigation", { name: "Mobile navigation" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(
-    page.getByRole("button", { name: "Open navigation", exact: true }),
-  ).toBeFocused();
-  await page.getByRole("tab", { name: "Professional", exact: true }).focus();
-  await page.keyboard.press("End");
-  await expect(page.getByRole("tab", { name: "Minimal", exact: true })).toBeFocused();
-  await expect(page.getByRole("tabpanel")).toContainText("Quiet water.");
+  await page.goto("/features");
   await page.getByRole("button", { name: "Use dark theme" }).click();
   await expect(page.locator(".marketing-shell")).toHaveAttribute("data-theme", "dark");
-  const motion = await page
-    .locator(".typed-topic")
-    .evaluate((el) => getComputedStyle(el).animationName);
-  expect(motion).toBe("none");
   for (const route of ["/features", "/how-it-works", "/example", "/privacy", "/login"]) {
     await page.goto(route);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-    ).toBe(true);
+    expect(await page.evaluate(noSidewaysScroll)).toBe(true);
   }
-});
-
-test("desktop walkthrough is operable and makes no generation requests", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  let generationRequests = 0;
-  page.on("request", (request) => {
-    const pathname = new URL(request.url()).pathname;
-    if (
-      request.method() === "POST" &&
-      /^\/api\/v1\/articles(?:\/[^/]+\/rewrite)?\/?$/.test(pathname)
-    )
-      generationRequests++;
-  });
-  await page.goto("/");
-  await page.getByRole("button", { name: /04 SEO/ }).click();
-  await expect(page.locator(".story-seo")).toContainText("A first look at Kerala");
-  await page.getByRole("button", { name: /06 Export/ }).click();
-  await expect(page.locator(".story-export")).toContainText("kerala-first-draft.html");
-  await page.getByRole("tab", { name: "Casual", exact: true }).click();
-  await expect(page.getByRole("tabpanel")).toContainText("slowing down");
-  expect(generationRequests).toBe(0);
-
-  if (process.env.SCREENSHOT_DIR) {
-    const folder = path.resolve(process.env.SCREENSHOT_DIR);
-    await mkdir(folder, { recursive: true });
-    await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({
-      path: path.join(folder, "redesign-home.png"),
-      fullPage: true,
-    });
-    await page.getByRole("button", { name: "Use dark theme" }).click();
-    await page.screenshot({
-      path: path.join(folder, "redesign-dark.png"),
-      fullPage: true,
-    });
-    await page.getByRole("button", { name: "Use light theme" }).click();
-    for (const [index, name] of [
-      "01 Topic",
-      "02 Structure",
-      "03 Draft",
-      "04 SEO",
-      "05 Versions",
-      "06 Export",
-    ].entries()) {
-      await page.getByRole("button", { name, exact: true }).click();
-      await page
-        .locator(".story-board")
-        .screenshot({ path: path.join(folder, `journey-${index}.png`) });
-    }
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({
-      path: path.join(folder, "redesign-mobile.png"),
-      fullPage: true,
-    });
-  }
-});
-
-test("desktop scroll does not discard a manually selected writing step", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/");
-  await page
-    .locator(".story-section")
-    .evaluate((el) => el.scrollIntoView({ block: "start" }));
-  const seo = page.getByRole("button", { name: /04 SEO/ });
-  await seo.click();
-  await expect(seo).toHaveAttribute("aria-pressed", "true");
-  const before = await page.evaluate(() => scrollY);
-  await page.mouse.wheel(0, 24);
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before);
-  await expect(seo).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".story-seo")).toContainText("A first look at Kerala");
 });
 
 test("public theme preference survives route changes and reloads", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/features");
   await page.getByRole("button", { name: "Use dark theme" }).click();
   await page
     .getByRole("navigation", { name: "Main navigation", exact: true })
-    .getByRole("link", { name: "Features", exact: true })
+    .getByRole("link", { name: "How it works", exact: true })
     .click();
+  await expect(page).toHaveURL(/how-it-works$/);
   await expect(page.locator(".marketing-shell")).toHaveAttribute("data-theme", "dark");
   await page.reload();
   await expect(page.locator(".marketing-shell")).toHaveAttribute("data-theme", "dark");

@@ -38,8 +38,10 @@ export default function PrivacyPage() {
           <h2 className="font-serif text-3xl">Sessions and generation</h2>
           <p className="mt-3 leading-8 text-slate-600">
             A short-lived access token and an HttpOnly refresh cookie keep you signed in.
-            When you request generation or a rewrite, your topic, your answers to Your
-            story questions, or your article content is sent to the configured AI
+            A topic you type on the home page stays in that browser tab until your
+            workspace opens; it is not sent anywhere before you ask for questions or a
+            draft. When you request generation or a rewrite, your topic, your answers to
+            Your story questions, or your article content is sent to the configured AI
             provider. Google Gemini is the primary service; Groq can process the same
             request if an optional fallback is enabled and the primary service is
             unavailable. Avoid entering sensitive personal or confidential information.
@@ -53,9 +55,8 @@ export default function PrivacyPage() {
             to help write the draft; source links and research dates are saved with your
             article versions and exports. Your topic and the text found for it stay in the
             server&apos;s memory for up to six hours, so trying again does not repeat the
-            search. Search
-            results do not establish that every claim is correct or that coverage is
-            complete.
+            search. Search results do not establish that every claim is correct or that
+            coverage is complete.
           </p>
         </section>
         <section>
