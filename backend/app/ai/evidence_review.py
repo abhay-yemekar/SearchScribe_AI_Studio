@@ -116,7 +116,13 @@ def review_evidence(
 
 def select_evidence(
     research: ResearchResult, review: EvidenceReview, *, primary_only: bool,
+    explain_gaps: bool = True,
 ) -> ResearchResult:
+    """The passages the review chose, in their own words, with its notes for the writer.
+
+    Gaps are only worth a reader's time when the topic asks for something current or
+    official. For other topics a writer who is told of a gap fills a section with it.
+    """
     sources = {source.id: source for source in research.summary.sources}
     passages = source_passages(research)
     selected = []
@@ -185,8 +191,10 @@ def select_evidence(
     # Passages retain their real IDs and original URLs. Non-selected raw excerpts
     # never reach the writer, including secondary material in official-only tasks.
     notice = research.context.split("\n", 1)[0]
-    notes = json.dumps({"conflicts_to_attribute": conflicts,
-                        "coverage_gaps_to_explain": review.limitations}, ensure_ascii=False)
+    notes = json.dumps({
+        "conflicts_to_attribute": conflicts,
+        **({"coverage_gaps_to_explain": review.limitations} if explain_gaps else {}),
+    }, ensure_ascii=False)
     context = notice + "\nAI-selected source passages; selection is not fact-checking. " + notes
     for record in records:
         context += "\n" + json.dumps(record, ensure_ascii=False)

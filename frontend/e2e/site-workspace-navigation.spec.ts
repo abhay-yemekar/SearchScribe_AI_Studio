@@ -13,7 +13,7 @@ test("website and workspace navigation preserves the signed-in session", async (
   );
   await page.goto("/");
   await signedOut;
-  for (const name of ["Features", "How it works", "Example"]) {
+  for (const name of ["How it works", "Example"]) {
     await page
       .getByRole("navigation", { name: "Main navigation", exact: true })
       .getByRole("link", { name, exact: true })

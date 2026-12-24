@@ -21,6 +21,8 @@ _FRONT_MATTER = re.compile(r"\A\s*---\n.*?\n---\n", re.DOTALL)
 # Lengths are bounded so that a page of brackets cannot make these slow.
 _IMAGE = re.compile(r"!\[[^\]]{0,500}\]\([^)\s]{0,2000}[^)]{0,300}\)")
 _LINK = re.compile(r"\[([^\[\]]{0,500})\]\([^)]{0,2000}\)")
+# Lines a page reader puts above the text of some pages.
+_READER_LINE = re.compile(r"^(?:URL Source|Published Time|Markdown Content|Number of Pages):")
 _HEADING = re.compile(r"^#{1,6}\s+")
 _LIST_OR_TABLE = re.compile(r"^(?:[-*+•]|\d{1,2}[.)]|\|)\s*\S")
 _TABLE_RULE = re.compile(r"^[\s|:=_*#-]+$")
@@ -47,7 +49,7 @@ def _lines(markdown: str) -> list[tuple[str, bool]]:
         line = " ".join(_LINK.sub(r"\1", raw).split())
         heading = bool(_HEADING.match(line))
         text = _INLINE_MARKS.sub("", _HEADING.sub("", line)).strip()
-        if not text or _TABLE_RULE.match(text):
+        if not text or _TABLE_RULE.match(text) or _READER_LINE.match(text):
             continue
         if linked > len(text) * 0.6:
             continue

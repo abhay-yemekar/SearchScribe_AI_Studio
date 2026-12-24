@@ -201,3 +201,11 @@ def test_notes_in_an_odd_shape_do_not_cost_the_whole_review(notes, kept):
 def test_a_note_that_is_not_text_is_still_refused():
     with pytest.raises(ValidationError):
         EvidenceReview(selections=[], conflicts=[], limitations=[{"a": 1, "b": 2}])
+
+
+def test_a_writer_only_hears_of_gaps_when_the_topic_needs_them():
+    told = select_evidence(references(), assessment(), primary_only=False)
+    spared = select_evidence(references(), assessment(), primary_only=False, explain_gaps=False)
+    assert "Exact account allowances" in told.context
+    assert "Exact account allowances" not in spared.context
+    assert "Universal versus per-model limits" in spared.context  # Conflicts always matter.

@@ -402,7 +402,8 @@ export default function StoryFlow({ userId }: { userId: number }) {
                   {told} {told === 1 ? "part" : "parts"} of this post can&apos;t be found
                   anywhere else.
                 </strong>{" "}
-                They&apos;ll be marked in the post, so you can check them.
+                {told === 1 ? "It" : "They"}&apos;ll be marked in the post, so you can
+                check {told === 1 ? "it" : "them"}.
               </>
             ) : (
               <>

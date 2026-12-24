@@ -23,12 +23,7 @@ export default function BrandLogo({ compact = false, className = "" }: BrandLogo
           strokeWidth="4"
           strokeLinejoin="miter"
         />
-        <path
-          className="brand-caret"
-          d="M30 12V28"
-          stroke="currentColor"
-          strokeWidth="2"
-        />
+        <path d="M30 12V28" stroke="currentColor" strokeWidth="2" />
       </svg>
       {compact ? (
         <span className="sr-only">SearchScribe AI</span>

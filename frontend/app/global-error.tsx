@@ -5,6 +5,16 @@ import { useEffect } from "react";
 import { reportError } from "@/lib/sentry";
 
 // Replaces the root layout when it crashes, so it brings its own document and styles.
+const button = {
+  display: "inline-block",
+  padding: "14px 24px",
+  border: "2px solid #17205c",
+  font: "inherit",
+  fontWeight: 700,
+  textDecoration: "none",
+  cursor: "pointer",
+};
+
 export default function GlobalError({
   error,
   retry,
@@ -23,40 +33,41 @@ export default function GlobalError({
           margin: 0,
           minHeight: "100vh",
           display: "grid",
-          placeItems: "center",
-          background: "#f4f5f1",
-          color: "#17252b",
-          fontFamily: "system-ui, sans-serif",
+          alignItems: "center",
+          background: "#ffc9dc",
+          color: "#17205c",
+          font: '500 19px/1.5 "Arial Narrow", Arial, sans-serif',
         }}
       >
         <title>Something went wrong | SearchScribe</title>
-        <main style={{ maxWidth: 420, padding: 24, textAlign: "center" }}>
-          <h1 style={{ fontSize: 28, margin: "0 0 12px" }}>Something went wrong</h1>
-          <p style={{ lineHeight: 1.6, margin: "0 0 24px" }}>
-            This page hit an unexpected error. Saved versions of your articles are kept.
-          </p>
-          <button
-            type="button"
-            onClick={() => retry()}
+        <main style={{ padding: "48px clamp(20px, 4vw, 60px)" }}>
+          <h1
             style={{
-              background: "#17252b",
-              color: "#fff",
-              border: 0,
-              borderRadius: 8,
-              padding: "10px 18px",
-              fontSize: 15,
-              cursor: "pointer",
+              margin: "0 0 20px",
+              fontSize: "clamp(48px, 7vw, 96px)",
+              fontWeight: 800,
+              lineHeight: 0.95,
             }}
           >
-            Try again
-          </button>
-          <p style={{ marginTop: 16 }}>
+            Something went wrong
+          </h1>
+          <p style={{ margin: "0 0 28px" }}>
+            This page stopped working. Every version you saved is safe.
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+            <button
+              type="button"
+              onClick={() => retry()}
+              style={{ ...button, background: "#17205c", color: "#fff" }}
+            >
+              Try again
+            </button>
             {/* A full page load, not client routing: the app shell itself crashed. */}
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            <a href="/" style={{ color: "#17252b" }}>
-              Go to the homepage
+            <a href="/" style={{ ...button, color: "#17205c" }}>
+              Go to the home page
             </a>
-          </p>
+          </div>
         </main>
       </body>
     </html>

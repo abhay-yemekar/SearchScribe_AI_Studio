@@ -317,3 +317,52 @@ def test_sentry_test_route_crashes_and_reports_with_the_right_token(
 
 def test_sentry_test_route_is_not_in_the_public_schema(client: TestClient) -> None:
     assert SENTRY_TEST.removeprefix("/api/v1") not in str(app.openapi()["paths"])
+
+
+def test_a_failed_query_does_not_print_its_values() -> None:
+    from sqlalchemy import text
+    from sqlalchemy.exc import OperationalError
+
+    from app.db.session import create_db_engine
+
+    query = text("INSERT INTO missing (email, body) VALUES (:email, :body)")
+    values = {"email": "writer@example.com", "body": "my private draft"}
+    engine = create_db_engine("sqlite://")
+    with engine.connect() as connection, pytest.raises(OperationalError) as failure:
+        connection.execute(query, values)
+
+    assert "INSERT INTO missing" in str(failure.value)
+    assert "writer@example.com" not in str(failure.value)
+    assert "my private draft" not in str(failure.value)
+
+
+def test_a_validation_error_reaches_sentry_without_the_text_that_failed() -> None:
+    from pydantic import BaseModel, ValidationError
+
+    from app.core.observability import _scrub_event
+
+    class Post(BaseModel):
+        words: int
+
+    with pytest.raises(ValidationError) as failure:
+        Post.model_validate({"words": "my private draft, input_ and more"})
+    crash = {"type": "ValidationError", "value": str(failure.value)}
+
+    sent = _scrub_event({"exception": {"values": [crash]}}, {})
+
+    assert "private draft" not in str(sent)
+    assert "words" in str(sent) and "input_type=str" in str(sent)
+
+
+def test_a_database_error_reaches_sentry_without_the_row_it_quotes() -> None:
+    from app.core.observability import _scrub_event
+
+    message = (
+        '(psycopg.errors.UniqueViolation) duplicate key value violates "uq_users_email"\n'
+        "DETAIL:  Key (email)=(writer@example.com) already exists.\n[SQL: INSERT INTO users]"
+    )
+
+    sent = _scrub_event({"exception": {"values": [{"value": message}]}}, {})
+
+    assert "writer@example.com" not in str(sent)
+    assert "uq_users_email" in str(sent)

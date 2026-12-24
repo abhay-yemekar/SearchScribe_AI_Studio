@@ -172,8 +172,10 @@ class GenerationService:
             try:
                 assessment = review_evidence(query, research, plan, provider)
                 review_provider, review_model = assessment.provider, assessment.model
-                research = select_evidence(research, assessment.data,
-                                           primary_only=plan.primary_sources_only)
+                research = select_evidence(
+                    research, assessment.data, primary_only=plan.primary_sources_only,
+                    explain_gaps=plan.primary_sources_only or plan.requires_current_sources,
+                )
             except LLMError as exc:
                 self.generations.record(
                     user_id=user.id, kind="evidence_review",

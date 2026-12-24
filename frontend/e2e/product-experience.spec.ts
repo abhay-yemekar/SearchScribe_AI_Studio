@@ -54,8 +54,8 @@ test("one refresh restores the profile and public navigation reuses it", async (
     page.getByRole("heading", { name: "Your posts", exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "SearchScribe home", exact: true }).click();
-  await page.getByRole("link", { name: "Features", exact: true }).first().click();
-  await page.getByRole("link", { name: "Open workspace", exact: true }).first().click();
+  await page.getByRole("link", { name: "How it works", exact: true }).first().click();
+  await page.getByRole("link", { name: "Your posts", exact: true }).first().click();
   await expect(
     page.getByRole("heading", { name: "Your posts", exact: true }),
   ).toBeVisible();

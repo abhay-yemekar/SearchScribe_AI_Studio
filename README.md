@@ -72,7 +72,7 @@ publication; a retrieved source or valid JSON response does not certify accuracy
 Automatic article-provider fallback and draft evidence correction remain disabled
 in the deployed beta until their quality gates pass, and a live hosting rollback
 has not yet been rehearsed. Account email goes through Resend with tracking turned
-off. The public [features page](https://searchscribe-ai.vercel.app/features) lists
+off. The public [How it works page](https://searchscribe-ai.vercel.app/how-it-works#next) lists
 what is planned next, and the [launch plan](docs/launch-plan.md) has the detailed
 acceptance checklist.
 

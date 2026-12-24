@@ -13,6 +13,11 @@ _OTHER_MARKS = re.compile(
 )
 
 
+# Some models put invisible characters inside marks, so "[S1]" looks right but matches
+# nothing. The two joiners that Hindi and other scripts need (U+200C, U+200D) are not here.
+_INVISIBLE = re.compile("[\u200b\u2060\ufeff]")
+
+
 def tidy_citations(article: GeneratedArticle, source_ids: set[str], topic: str) -> None:
     """Rewrite known source marks to square brackets, in place. Other text stays as it is.
 
@@ -27,7 +32,7 @@ def tidy_citations(article: GeneratedArticle, source_ids: set[str], topic: str) 
         return f"[{', '.join(dict.fromkeys(ids))}]"
 
     def tidy(text: str) -> str:
-        return _OTHER_MARKS.sub(square, text)
+        return _OTHER_MARKS.sub(square, _INVISIBLE.sub("", text))
 
     article.introduction = tidy(article.introduction)
     article.conclusion = tidy(article.conclusion)

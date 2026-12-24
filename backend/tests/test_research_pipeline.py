@@ -326,6 +326,8 @@ def test_seo_repair_is_bounded_and_never_returns_clipped_description(
     ("As reported (Source S2).", "As reported [S2]."),
     ("As reported \u3010S1\u3011 and \u3010S2\u2020L4-L9\u3011.", "As reported [S1] and [S2]."),
     ("Already right [S1].", "Already right [S1]."),
+    ("Hidden [\u200bS1\u200b, \u2060S2] marks.\ufeff", "Hidden [S1, S2] marks."),
+    ("क्\u200dष stays क्\u200dष [S1].", "क्\u200dष stays क्\u200dष [S1]."),
     ("Unknown (S6) stays.", "Unknown (S6) stays."),
     ("Half known (S1, S6) stays.", "Half known (S1, S6) stays."),
     ("Not a mark: (see S1) or (SS1).", "Not a mark: (see S1) or (SS1)."),
