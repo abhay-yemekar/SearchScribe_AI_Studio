@@ -38,6 +38,10 @@ const nextConfig = {
       })),
     ];
   },
+  async redirects() {
+    // Features and How it works said the same things, so they are one page now.
+    return [{ source: "/features", destination: "/how-it-works", permanent: true }];
+  },
   async rewrites() {
     // Same-origin proxy to the backend: the browser only ever talks to
     // localhost:3000, which keeps the refresh cookie first-party (SameSite=Lax)

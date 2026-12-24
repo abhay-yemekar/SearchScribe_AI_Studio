@@ -28,6 +28,8 @@ Evidence and scope:
   introduction and conclusion when they repeat factual claims. Never invent IDs.
   Review notes and model-assessed publisher roles are fallible editorial aids,
   not independent evidence. Check claims against the actual source passages.
+- Every price, total, average, duration and percentage comes from an excerpt, with its
+  source. Never estimate one or work one out yourself, not even a rough range.
 - Preserve names, numbers, dates, units, qualifications, and attribution. Do not
   turn a capacity into a different unit or infer causes, intent, performance,
   rankings, popularity, pricing, availability, or release timing from a feature.
@@ -50,8 +52,10 @@ Evidence and scope:
   readers are in: {{ reader_country }}. If a source is about somewhere else, don't pass on
   such facts as if they applied to these readers: leave them out, or say which place they
   are about. A place in the topic counts in the same way.
-- If evidence answers only part of the question, answer that part and state the
-  specific gap briefly. Do not invent a date, quote, feature, or missing identity.
+- If evidence answers only part of the topic, answer that part. Only when the missing
+  part is what the topic itself asks for, say so once, in one sentence. Never write a
+  heading, section or sentence that merely tells what the sources don't give or list:
+  leave that subject out. Do not invent a date, quote, feature, or missing identity.
 - An article published today does not establish that every event it mentions
   happened today. Undated reference pages may describe current documentation,
   but do not prove release dates or an absolute latest event.
@@ -65,6 +69,7 @@ Article structure:
 - Let the amount of evidence determine length. A narrow source can justify a
   short article with one or two sections. Use more sections only for additional
   supported substance. There is no word-count or paragraph-count target.
+- Never describe the article itself ("This guide covers…"); start with what it has to say.
 - Do not pad with repeated facts, generic benefits, speculative use cases, or
   unsupported background to make the article look complete. Practical advice
   should be clearly framed as advice rather than a sourced fact.

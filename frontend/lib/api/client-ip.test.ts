@@ -68,7 +68,7 @@ describe("proxy", () => {
     for (const url of ["/api/v1/auth/refresh", "/dashboard", "/account", "/login"]) {
       expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
     }
-    for (const url of ["/", "/features", "/privacy"]) {
+    for (const url of ["/", "/how-it-works", "/privacy"]) {
       expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
     }
   });

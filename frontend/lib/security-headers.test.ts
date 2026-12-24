@@ -87,7 +87,7 @@ describe("isAppPath", () => {
     ["/login", true],
     ["/reset-password", true],
     ["/", false],
-    ["/features", false],
+    ["/how-it-works", false],
     ["/accountability", false],
   ])("%s -> %s", (path, expected) => {
     expect(isAppPath(path)).toBe(expected);
@@ -95,7 +95,7 @@ describe("isAppPath", () => {
 });
 
 describe("next.config headers", () => {
-  it.each(["/", "/features", "/how-it-works", "/example", "/privacy"])(
+  it.each(["/", "/how-it-works", "/example", "/privacy", "/no-such-page"])(
     "public page %s gets the fixed CSP and the base headers",
     async (path) => {
       const headers = await headersFor(path);

@@ -56,6 +56,17 @@ describe("initSentry", () => {
     expect(fetch?.data).toEqual({ url: "/api/v1/articles/1/photos", status_code: 500 });
   });
 
+  it("keeps post titles and photo names out of recorded clicks", () => {
+    const { beforeBreadcrumb } = initOptions();
+
+    const click = beforeBreadcrumb!({
+      category: "ui.click",
+      message: 'li > button.poster-button[aria-label="Delete My [secret] trip > home"]',
+    });
+
+    expect(click?.message).toBe("li > button.poster-button");
+  });
+
   it("keeps the query and fragment out of the reported page URL", () => {
     const { beforeSend } = initOptions();
 

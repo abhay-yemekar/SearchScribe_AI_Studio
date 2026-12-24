@@ -8,6 +8,10 @@ export function withoutQuery(url: string): string {
 // The SDK records page URLs on events and navigation breadcrumbs as they are,
 // so a crash after opening a reset link would otherwise send its token.
 function scrubBreadcrumb(breadcrumb: Sentry.Breadcrumb): Sentry.Breadcrumb {
+  // A click is recorded with the element's labels, and ours can name a post:
+  // button.desk-delete[aria-label="Delete My trip"]. Keep the part before them.
+  if (breadcrumb.category?.startsWith("ui."))
+    breadcrumb.message = breadcrumb.message?.split("[", 1)[0];
   const data = breadcrumb.data;
   for (const key of ["from", "to", "url"]) {
     if (typeof data?.[key] === "string") data[key] = withoutQuery(data[key]);

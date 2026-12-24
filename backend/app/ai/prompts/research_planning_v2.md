@@ -28,7 +28,9 @@ Return the ResearchPlan object:
   writer's time zone. Otherwise an empty string.
 - official_sites: up to three website domains, without https or a path, of the bodies
   that are themselves responsible for the facts: the regulator, ministry, standards
-  body, research institute, university, or the maker of the product or event. Real
+  body, research institute, university, or the maker of the product or event. When the
+  topic names a place, park, museum, school, event or product, its own website comes
+  first, then the tourism board or authority above it. Real
   domains you are sure of, never news sites, blogs, shops or encyclopedias. An empty
   list only if no such body exists.
 - official_query: what to look up on those sites. It always names the subject of the

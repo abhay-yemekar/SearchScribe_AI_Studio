@@ -13,7 +13,6 @@ export default function SiteFooter() {
       </div>
       <nav aria-label="Footer navigation">
         <Link href="/how-it-works">How it works</Link>
-        <Link href="/features">Features</Link>
         <Link href="/example">Example</Link>
         <Link href="/privacy">Privacy</Link>
         <a

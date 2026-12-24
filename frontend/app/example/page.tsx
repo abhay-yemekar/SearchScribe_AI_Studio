@@ -1,94 +1,101 @@
 import type { Metadata } from "next";
-import SiteChrome from "@/components/marketing/SiteChrome";
-import PageHeading from "@/components/marketing/PageHeading";
+import SitePage from "@/components/poster/SitePage";
+import PostBody from "@/features/articles/PostBody";
+import ResearchPanel from "@/features/articles/ResearchPanel";
+import { articleContentSchema } from "@/lib/api/schemas";
+import example from "@/lib/example-post.json";
 
 export const metadata: Metadata = {
-  title: "Example | SearchScribe",
-  description: "A clearly labeled example of the SearchScribe writing workflow.",
+  title: "A real post | SearchScribe",
+  description:
+    "An unedited SearchScribe draft: the writer's answers, the post, its sources, and what to check before posting.",
+  alternates: { canonical: "/example" },
 };
+
+const post = articleContentSchema.parse(example);
+const PARK = "https://www.eravikulamnationalpark.in";
 
 export default function ExamplePage() {
   return (
-    <SiteChrome>
-      <PageHeading
-        eyebrow="A worked example"
-        title="From a topic to a draft you can own."
-        description="This editorial walkthrough uses an illustrative Kerala query. It is sample copy, not a live research result or travel recommendation."
-      />
-      <article className="mx-auto grid max-w-7xl gap-10 px-5 py-16 sm:px-8 md:grid-cols-[.55fr_1fr] lg:px-12">
-        <aside>
-          <p className="text-xs font-semibold uppercase tracking-[.2em] text-teal-800">
-            Starting point
-          </p>
-          <p className="mt-3 font-serif text-3xl">“Things to do in Kerala”</p>
-          <p className="mt-5 leading-7 text-slate-600">
-            Enter a topic, generate a draft, then check every claim and place name before
-            publishing. Current generation does not provide verified citations.
-          </p>
-        </aside>
-        <div className="border border-stone-300 bg-white p-7 shadow-[12px_12px_0_#e1e4dc] sm:p-10">
-          <p className="text-xs font-semibold uppercase tracking-[.2em] text-teal-800">
-            Illustrative draft excerpt
-          </p>
-          <h2 className="mt-5 font-serif text-4xl leading-tight">
-            A first look at Kerala
-          </h2>
-          <p className="mt-6 leading-8 text-slate-700">
-            Kerala offers many kinds of journeys. A draft might open with its backwaters,
-            move to the highland landscape around Munnar, and close with ideas for a
-            slower coastal itinerary.
-          </p>
-          <p className="mt-5 leading-8 text-slate-700">
-            An editor would now verify the details, improve the structure, add original
-            perspective, and decide what belongs in the final article.
-          </p>
-          <div className="mt-8 border-t border-stone-200 pt-5 text-sm text-slate-600">
-            <strong className="text-slate-900">Next in the workspace:</strong> edit the
-            copy, review SEO fields and sources, add photos, save a version, and export
-            HTML or Markdown.
-          </div>
-        </div>
-      </article>
-      <section className="mx-auto max-w-7xl px-5 pb-20 sm:px-8 lg:px-12">
-        <h2 className="font-serif text-3xl">Common questions</h2>
-        <div className="mt-7 grid gap-8 md:grid-cols-2">
-          <div>
-            <h3 className="font-semibold">Is SearchScribe free?</h3>
-            <p className="mt-2 leading-7 text-slate-600">
-              The project is an open-source, noncommercial beta. AI generation depends on
-              available service capacity.
-            </p>
-          </div>
-          <div>
-            <h3 className="font-semibold">Can I publish a draft as-is?</h3>
-            <p className="mt-2 leading-7 text-slate-600">
-              Review facts, rights, tone, and SEO before publishing. Generated text is a
-              starting point, not a verified source.
-            </p>
-          </div>
-          <div>
-            <h3 className="font-semibold">Does it include sources and photos?</h3>
-            <p className="mt-2 leading-7 text-slate-600">
-              Yes. Drafts list their web sources in the Sources tab and in exports, and
-              you can add credited Wikimedia Commons photos with your own alt text. Check
-              each source before you publish.
-            </p>
-          </div>
-          <div>
-            <h3 className="font-semibold">Where can I follow development?</h3>
-            <p className="mt-2 leading-7 text-slate-600">
-              The{" "}
-              <a
-                className="underline hover:text-teal-800"
-                href="https://github.com/abhay-yemekar/SearchScribe_AI_Studio"
-              >
-                GitHub repository
-              </a>{" "}
-              tracks the code and changes.
-            </p>
-          </div>
-        </div>
+    <SitePage>
+      <section className="site-head">
+        <h1 className="poster-title">One post, nothing edited</h1>
+        <p>
+          We gave SearchScribe a topic and three answers. This is what came back on 24
+          December 2026, followed by what we would check before posting it. The visit is
+          invented for this page. The draft and its sources are real.
+        </p>
       </section>
-    </SiteChrome>
+
+      <section className="site-told" aria-labelledby="told-title">
+        <h2 id="told-title">What the writer said</h2>
+        <dl>
+          {post.story?.answers.map(({ question, answer }) => (
+            <div key={question}>
+              <dt>{question}</dt>
+              <dd lang="hi-Latn">{answer}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <div className="site-post">
+        <article className="post-text" aria-labelledby="post-title">
+          <h2 id="post-title" className="poster-title">
+            {post.title}
+          </h2>
+          <PostBody content={post} />
+        </article>
+        <aside aria-label="Sources of the post">
+          <ResearchPanel research={post.research} expanded />
+        </aside>
+      </div>
+
+      <section className="site-checks" aria-labelledby="checks-title">
+        <h2 id="checks-title">What we would check before posting</h2>
+        <ul>
+          <li>
+            <h3>The child&apos;s ticket</h3>
+            <p>
+              One source says ₹50 and another ₹95, so the draft gives both. The
+              park&apos;s own site lists ₹200 for Indian adults and no price for a child.
+              Ask the park before you promise a number.
+            </p>
+          </li>
+          <li>
+            <h3>The closing dates</h3>
+            <p>
+              “Usually around February and March” is right. The park names the days: 1
+              February to 1 April.
+            </p>
+          </li>
+          <li>
+            <h3>The opening time</h3>
+            <p>
+              The writer says to come before 8, and the draft never says why. Entry is
+              from 8 am to 2 pm. One line is worth adding.
+            </p>
+          </li>
+        </ul>
+        <p>
+          These facts come from{" "}
+          <a
+            className="poster-link"
+            href={PARK}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            the park&apos;s own site
+          </a>
+          , read on 24 December 2026. The draft did not find that site, which is why it
+          pays to look yourself.
+        </p>
+        <p className="mt-4">
+          We ran the same topic and answers three times and picked one of the drafts. An
+          open AI model, gpt-oss-120b, wrote it on our test setup. The live site can use
+          another model, so your drafts may read differently.
+        </p>
+      </section>
+    </SitePage>
   );
 }

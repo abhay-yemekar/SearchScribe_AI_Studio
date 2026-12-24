@@ -20,7 +20,9 @@ def _engine_kwargs(url: str) -> dict[str, object]:
 
 def create_db_engine(url: str, **kwargs: Any) -> Engine:
     """Build an engine with the same integrity guarantees in dev and production."""
-    options = {**_engine_kwargs(url), **kwargs}
+    # Without hide_parameters a failed query prints its values, so post text, emails and
+    # password hashes would reach the logs and Sentry inside the error message.
+    options = {"hide_parameters": True, **_engine_kwargs(url), **kwargs}
     db_engine = create_engine(url, **options)
     if db_engine.dialect.name == "sqlite":
         @event.listens_for(db_engine, "connect")

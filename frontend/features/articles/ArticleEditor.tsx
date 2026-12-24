@@ -6,8 +6,7 @@ import { Spinner } from "@/components/shared/States";
 import type { ArticleContent } from "@/lib/api/schemas";
 import DiscardChangesDialog from "./DiscardChangesDialog";
 import { useEditorDraft, type EditorDraft } from "./useEditorDraft";
-import PhotoFigure from "./PhotoFigure";
-import OwnText from "./OwnText";
+import PostBody from "./PostBody";
 import { linesCodec, paragraphsCodec, RawTextarea } from "./RawTextField";
 
 const field = "poster-input";
@@ -90,40 +89,7 @@ export default function ArticleEditor({
           </button>
           {locked ? <p className="poster-hint w-full">{locked}</p> : null}
         </div>
-        {(content.photos ?? [])
-          .filter((photo) => photo.section_id === null)
-          .map((photo) => (
-            <PhotoFigure key={photo.id} photo={photo} alt={photo.alt} />
-          ))}
-        <p>
-          <OwnText text={content.introduction} lines={own} />
-        </p>
-        {content.sections.map((section) => (
-          <section key={section.id}>
-            <h2>{section.heading}</h2>
-            {(content.photos ?? [])
-              .filter((photo) => photo.section_id === section.id)
-              .map((photo) => (
-                <PhotoFigure key={photo.id} photo={photo} alt={photo.alt} />
-              ))}
-            {section.paragraphs.map((paragraph, index) => (
-              <p key={index}>
-                <OwnText text={paragraph} lines={own} />
-              </p>
-            ))}
-            {section.bullets.length ? (
-              <ul>
-                {section.bullets.map((bullet, index) => (
-                  <li key={index}>
-                    <OwnText text={bullet} lines={own} />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </section>
-        ))}
-        <h2>Conclusion</h2>
-        <p>{content.conclusion}</p>
+        <PostBody content={content} />
       </div>
     );
   }

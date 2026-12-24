@@ -2,35 +2,6 @@ import { expect, test } from "@playwright/test";
 
 const noSidewaysScroll = () => document.documentElement.scrollWidth <= innerWidth;
 
-test("public controls wait for hydration and work on their first enabled click", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  let releaseScripts!: () => void;
-  const scriptsReady = new Promise<void>((resolve) => {
-    releaseScripts = resolve;
-  });
-  await page.route(/\/_next\/static\/.*\.js(?:\?.*)?$/, async (route) => {
-    await scriptsReady;
-    await route.continue();
-  });
-  await page.goto("/features", { waitUntil: "commit" });
-  const menu = page.getByRole("button", { name: "Open navigation", exact: true });
-  try {
-    await expect(menu).toBeDisabled();
-    await expect(page.getByRole("button", { name: "Use dark theme" })).toBeDisabled();
-    await expect(
-      page.getByRole("link", { name: "Start writing", exact: true }).first(),
-    ).toHaveAttribute("href", "/login?mode=signup");
-  } finally {
-    releaseScripts();
-  }
-  await menu.click();
-  await expect(page.getByRole("navigation", { name: "Mobile navigation" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(menu).toBeFocused();
-});
-
 test("the home page works before its scripts load, and keeps the topic out of the address", async ({
   page,
 }) => {
@@ -93,33 +64,40 @@ for (const viewport of [
   });
 }
 
-test("public pages fit a phone, and their menu and theme work by keyboard", async ({
+for (const width of [320, 390, 1366]) {
+  test(`every public page fits ${width}px and can be left by keyboard`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const route of ["/how-it-works", "/example", "/privacy", "/no-such-page"]) {
+      await page.goto(route);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+      expect(await page.evaluate(noSidewaysScroll), route).toBe(true);
+      await expect(
+        page.getByRole("link", { name: "Start writing", exact: true }).first(),
+      ).toHaveAttribute("href", "/login?mode=signup");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/#main-content$/);
+    }
+  });
+}
+
+test("an address that doesn't exist answers 404 and offers a way on", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/features");
-  await page.getByRole("button", { name: "Use dark theme" }).click();
-  await expect(page.locator(".marketing-shell")).toHaveAttribute("data-theme", "dark");
-  for (const route of ["/features", "/how-it-works", "/example", "/privacy", "/login"]) {
-    await page.goto(route);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    expect(await page.evaluate(noSidewaysScroll)).toBe(true);
-  }
+  const response = await page.goto("/no-such-page");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "This page isn't here",
+  );
+  await page.getByRole("link", { name: "Go to the home page" }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
-test("public theme preference survives route changes and reloads", async ({ page }) => {
-  await page.goto("/features");
-  await page.getByRole("button", { name: "Use dark theme" }).click();
-  await page
-    .getByRole("navigation", { name: "Main navigation", exact: true })
-    .getByRole("link", { name: "How it works", exact: true })
-    .click();
-  await expect(page).toHaveURL(/how-it-works$/);
-  await expect(page.locator(".marketing-shell")).toHaveAttribute("data-theme", "dark");
-  await page.reload();
-  await expect(page.locator(".marketing-shell")).toHaveAttribute("data-theme", "dark");
-  await page.getByRole("button", { name: "Use light theme" }).click();
-  await page.goto("/example");
-  await expect(page.locator(".marketing-shell")).toHaveAttribute("data-theme", "light");
+test("an old link to the features page opens how it works", async ({ page }) => {
+  await page.goto("/features#today");
+  await expect(page).toHaveURL(/\/how-it-works#today$/);
+  await expect(page.getByRole("heading", { name: "Works today" })).toBeVisible();
 });

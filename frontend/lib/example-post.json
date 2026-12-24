@@ -1,0 +1,114 @@
+{
+  "title": "Visiting Eravikulam National Park with Children",
+  "introduction": "I got there at 11 on Saturday. The bus queue was two hours long. The kids started crying. Visiting Eravikulam National Park can be a memorable family outing if you plan around the park’s schedule, fees, and child‑friendly facilities. Below is a step‑by‑step guide for families.",
+  "sections": [
+    {
+      "id": "section-1",
+      "heading": "Best Months to Visit with Children",
+      "paragraphs": [
+        "The park is open and most pleasant from September to January, offering cool and green conditions ideal for kids. Avoid the annual calving closure, usually around February and March, when the park is closed to protect the Nilgiri tahr. [S2, S3]"
+      ],
+      "bullets": []
+    },
+    {
+      "id": "section-2",
+      "heading": "Entry Fees and Child Discounts",
+      "paragraphs": [
+        "Sources report slightly different fee structures:",
+        "• One source lists ₹200 for adults and ₹50 for children. [S3]",
+        "• Another source gives a range of ₹125‑₹200 for Indian adults and ₹95 for Indian children, with higher fees for foreign tourists. [S4]"
+      ],
+      "bullets": []
+    },
+    {
+      "id": "section-3",
+      "heading": "Typical Visit Duration",
+      "paragraphs": [
+        "A typical family visit takes about half a day, allowing time for the authorized park bus ride to the Rajamala tourism zone and a leisurely walk with children. [S1]"
+      ],
+      "bullets": []
+    },
+    {
+      "id": "section-4",
+      "heading": "Facilities and Activities for Kids",
+      "paragraphs": [
+        "Families can ride the forest department bus to the visitor zone, explore grasslands and shola forests on foot, and watch the Nilgiri tahr from a safe distance. The park’s layout lets children see the contrast between open hills and wooded patches without extensive explanations. Combining the visit with a nearby tea plantation tour makes for a varied half‑day experience. [S1, S2]"
+      ],
+      "bullets": []
+    },
+    {
+      "id": "section-5",
+      "heading": "Safety Tips for Families",
+      "paragraphs": [
+        "Get there before 8 AM and bring a jacket. It was cold up there, we were without a jacket.",
+        "Bring a jacket as temperatures can be cool even in summer.",
+        "Arrive early to avoid crowds and mist.",
+        "Keep a respectful distance from the tahr and never feed them. [S2]",
+        "Check the official closure dates before planning your trip. [S2]",
+        "Combine the park visit with a tea country tour for a relaxed schedule. [S2]"
+      ],
+      "bullets": []
+    }
+  ],
+  "conclusion": "There was a tahr standing two meters off the road. My daughter held her breath. With the right timing, proper gear, and a clear plan, families can enjoy Eravikulam National Park’s unique landscape and wildlife safely.",
+  "research": {
+    "status": "sources_retrieved",
+    "retrieved_at": "2026-12-24T16:13:35.978798+00:00",
+    "sources": [
+      {
+        "id": "S1",
+        "title": "Eravikulam National Park: Tickets, Timings & Family Guide",
+        "url": "https://magickworld.in/eravikulam-national-park",
+        "published_at": "2026-11-23T11:51:05+00:00"
+      },
+      {
+        "id": "S2",
+        "title": "Eravikulam National Park with Kids + Free Checklist – Nature Explorer Club",
+        "url": "https://natureexplorerclub.com/blogs/explorers-blog/eravikulam-national-park-with-kids-a-family-explorer-guide-free-checklist",
+        "published_at": "2026-11-20T17:54:39+00:00"
+      },
+      {
+        "id": "S3",
+        "title": "Eravikulam National Park: Kerala's Wildlife, Trekking & Travel Guide",
+        "url": "https://suryatara.com/eravikulam-national-park",
+        "published_at": "2025-05-11T19:19:35+00:00"
+      },
+      {
+        "id": "S4",
+        "title": "Munnar in December: Weather, Places, Things & Travel Guide!",
+        "url": "https://www.journeyrouters.com/munnar-in-december",
+        "published_at": null
+      }
+    ]
+  },
+  "story": {
+    "answers": [
+      {
+        "question": "What went wrong on your visit?",
+        "answer": "Saturday ko 11 baje pahunche. Bus ki line do ghante ki thi. Bacche rone lage."
+      },
+      {
+        "question": "What would you tell a friend to do differently?",
+        "answer": "Subah 8 baje se pehle pahuncho, aur jacket le jao. Upar thand thi, hum bina jacket ke the."
+      },
+      {
+        "question": "Which moment do you still think about?",
+        "answer": "Ek tahr raaste se do meter door khada tha. Meri beti ne saans rok li."
+      }
+    ],
+    "lines": [
+      {
+        "answer": 1,
+        "text": "I got there at 11 on Saturday. The bus queue was two hours long. The kids started crying."
+      },
+      {
+        "answer": 2,
+        "text": "Get there before 8 AM and bring a jacket. It was cold up there, we were without a jacket."
+      },
+      {
+        "answer": 3,
+        "text": "There was a tahr standing two meters off the road. My daughter held her breath."
+      }
+    ]
+  }
+}

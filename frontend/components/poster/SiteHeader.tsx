@@ -16,9 +16,6 @@ export default function SiteHeader() {
         <Link href="/how-it-works" className="desk-link landing-wide">
           How it works
         </Link>
-        <Link href="/features" className="desk-link landing-wide">
-          Features
-        </Link>
         <Link href="/example" className="desk-link landing-wide">
           Example
         </Link>

@@ -110,6 +110,12 @@ def test_markdown_front_matter_is_not_text() -> None:
     assert "docs.example.com" not in split_passages(page)[0]
 
 
+def test_notes_from_the_page_reader_are_not_text() -> None:
+    page = (f"URL Source: https://park.example.com\n\nPublished Time: 2024-11-11T02:54:25+00:00"
+            f"\n\nMarkdown Content:\n# The park\n\n{FILLER * 2}")
+    assert split_passages(page)[0].startswith("The park:")
+
+
 @pytest.mark.parametrize("hostile", ["[" * 10_000, "![" * 5_000, "[a](" * 2_500, "# " * 5_000,
                                      "| " * 5_000, "---\n" * 2_500, "a" * 10_000],
                          ids=["brackets", "images", "links", "headings", "table", "rules", "word"])
